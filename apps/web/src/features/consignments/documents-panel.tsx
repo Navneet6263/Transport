@@ -79,19 +79,22 @@ export function DocumentsPanel({ consignmentId, documents, canDelete = true, com
   );
 
   const uploader = (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <Select value={type} onChange={(e) => setType(e.target.value as DocumentType)} aria-label="Document type" className="sm:w-60">
-        {(Object.keys(DOCUMENT_TYPES) as DocumentType[]).map((t) => (
-          <option key={t} value={t}>
-            {DOCUMENT_TYPES[t]}
-          </option>
-        ))}
-      </Select>
-      <Button variant="secondary" onClick={() => input.current?.click()} loading={upload.isPending} icon={<Upload className="size-4" />}>
-        Upload file
-      </Button>
-      {/* Accepting images lets phones offer "Take photo" for a POD straight from the camera. */}
-      <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={onPick} />
+    // Container query: side-by-side only when the panel itself is wide enough, not the screen.
+    <div className="@container">
+      <div className="flex flex-col gap-2 @sm:flex-row">
+        <Select value={type} onChange={(e) => setType(e.target.value as DocumentType)} aria-label="Document type" wrapperClassName="@sm:flex-1">
+          {(Object.keys(DOCUMENT_TYPES) as DocumentType[]).map((t) => (
+            <option key={t} value={t}>
+              {DOCUMENT_TYPES[t]}
+            </option>
+          ))}
+        </Select>
+        <Button variant="secondary" className="@sm:shrink-0" onClick={() => input.current?.click()} loading={upload.isPending} icon={<Upload className="size-4" />}>
+          Upload file
+        </Button>
+        {/* Accepting images lets phones offer "Take photo" for a POD straight from the camera. */}
+        <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={onPick} />
+      </div>
     </div>
   );
 

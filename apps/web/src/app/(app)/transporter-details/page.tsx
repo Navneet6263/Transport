@@ -92,7 +92,7 @@ function TransporterDetails() {
         title="Transporter Wise Details"
         description="Freight, advance and balance for every trip. Tap a row to update a payment."
         actions={
-          <LinkButton href={xlsx({})} external variant="secondary" icon={<Download className="size-4" />}>
+          <LinkButton href={xlsx({})} download variant="secondary" icon={<Download className="size-4" />}>
             Export Excel
           </LinkButton>
         }
@@ -135,9 +135,9 @@ function TransporterDetails() {
           </Select>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-soft">Reports:</span>
-            <a className="font-medium text-brand-600 hover:underline" href={xlsx({ advanceStatus: 'UNPAID' })}>Advance</a>
-            <a className="font-medium text-brand-600 hover:underline" href={xlsx({ balanceStatus: 'UNPAID' })}>Balance</a>
-            <a className="font-medium text-brand-600 hover:underline" href={xlsx({ podStatus: 'NOT_RECEIVED' })}>POD</a>
+            <a download className="font-medium text-brand-600 hover:underline" href={xlsx({ advanceStatus: 'UNPAID' })}>Advance</a>
+            <a download className="font-medium text-brand-600 hover:underline" href={xlsx({ balanceStatus: 'UNPAID' })}>Balance</a>
+            <a download className="font-medium text-brand-600 hover:underline" href={xlsx({ podStatus: 'NOT_RECEIVED' })}>POD</a>
           </div>
         </div>
         <div className={cn('border-t border-line transition-opacity', isFetching && 'opacity-60')}>

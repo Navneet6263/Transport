@@ -12,7 +12,7 @@ interface TabsProps<T extends string> {
 /** iOS-style segmented control. */
 export function Tabs<T extends string>({ value, onChange, items, className }: TabsProps<T>) {
   return (
-    <div role="tablist" className={cn('inline-flex max-w-full overflow-x-auto rounded-xl bg-black/[0.05] p-1', className)}>
+    <div role="tablist" className={cn('relative inline-flex max-w-full overflow-x-auto rounded-xl bg-black/[0.05] p-1', className)}>
       {items.map((item) => {
         const active = item.value === value;
         return (

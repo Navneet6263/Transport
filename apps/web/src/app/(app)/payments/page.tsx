@@ -75,13 +75,13 @@ export default function PaymentsPage() {
         <StatCard label="Over 90 days" value={inrCompact(over90)} tone={over90 ? 'bad' : 'good'} href="/reports/customer-outstanding" />
         <StatCard label="Customers with dues" value={outstanding?.rows.length ?? 0} href="/reports/customer-outstanding" />
         <Card className="flex flex-col justify-center gap-2 p-4 sm:p-5">
-          <p className="text-[13px] font-medium text-ink-soft">Outstanding report</p>
-          <div className="flex flex-wrap gap-2">
-            <LinkButton size="sm" variant="secondary" external href={fileUrl('/reports/outstanding', { format: 'xlsx', customerId: f.customerId })} icon={<Download className="size-3.5" />}>
-              Invoice-wise
+          <p className="text-[13px] font-medium text-ink-soft">Outstanding (Excel)</p>
+          <div className="grid gap-2">
+            <LinkButton size="sm" variant="secondary" className="w-full whitespace-nowrap" download href={fileUrl('/reports/outstanding', { format: 'xlsx', customerId: f.customerId })} icon={<Download className="size-3.5" />}>
+              Invoices
             </LinkButton>
-            <LinkButton size="sm" variant="secondary" external href={fileUrl('/reports/customer-outstanding', { format: 'xlsx', customerId: f.customerId })} icon={<Download className="size-3.5" />}>
-              Customer-wise
+            <LinkButton size="sm" variant="secondary" className="w-full whitespace-nowrap" download href={fileUrl('/reports/customer-outstanding', { format: 'xlsx', customerId: f.customerId })} icon={<Download className="size-3.5" />}>
+              Customers
             </LinkButton>
           </div>
         </Card>

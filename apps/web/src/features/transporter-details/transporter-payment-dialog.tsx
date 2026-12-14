@@ -18,7 +18,13 @@ interface State {
   balancePaidOn: string;
 }
 
-export function TransporterPaymentDialog({ row, onClose }: { row: ConsignmentRow | null; onClose: () => void }) {
+/** The fields the dialog needs – satisfied by both a list row and a full trip. */
+export type TransporterPaymentTarget = Pick<
+  ConsignmentRow,
+  'id' | 'lrNo' | 'consignmentDate' | 'fromLocation' | 'toLocation' | 'freight' | 'advance' | 'advanceStatus' | 'advancePaidOn' | 'balanceStatus' | 'balancePaidOn'
+> & { transporter: { name: string } };
+
+export function TransporterPaymentDialog({ row, onClose }: { row: TransporterPaymentTarget | null; onClose: () => void }) {
   const [s, setS] = useState<State | null>(null);
 
   useEffect(() => {

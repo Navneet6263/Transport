@@ -47,7 +47,7 @@ export function PartyFormDialog({ kind, open, onClose, party, onSaved }: Props) 
     },
     {
       success: party ? 'Changes saved' : `${isTransporter ? 'Transporter' : 'Customer'} added`,
-      invalidate: [[isTransporter ? 'transporters' : 'customers']],
+      invalidate: [[isTransporter ? 'transporters' : 'customers'], ['consignments'], ['consignment'], ['invoice'], ['invoices']],
       onSuccess: (saved) => {
         onSaved?.(saved);
         onClose();

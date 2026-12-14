@@ -45,7 +45,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, empty, onRowClick
 
   return (
     <>
-      <div className="hidden overflow-x-auto md:block">
+      <div className="relative hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-xs text-ink-soft">

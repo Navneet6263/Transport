@@ -35,7 +35,7 @@ export function ConsignmentForm({ initial, id, gstRate }: Props) {
         : api<Consignment>('/consignments', { method: 'POST', body: values }),
     {
       success: (c) => (id ? `LR ${c.lrNo} updated` : `LR ${c.lrNo} saved`),
-      invalidate: [['consignments'], ['dashboard'], ['materials'], ['invoices']],
+      invalidate: [['consignments'], ['consignment'], ['dashboard'], ['materials'], ['invoices'], ['invoice'], ['report']],
       onSuccess: (c) => router.push(`/consignments/${c.id}`),
     },
   );
@@ -52,7 +52,7 @@ export function ConsignmentForm({ initial, id, gstRate }: Props) {
     <form onSubmit={onSubmit} noValidate className="space-y-5">
       <TripSection form={form} />
       <PartiesSection form={form} />
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <ChargesSection form={form} gstRate={gstRate ?? settings?.gstRate ?? 5} />
         <TransporterSection form={form} />
       </div>

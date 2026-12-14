@@ -46,7 +46,7 @@ export default function ReportPage() {
             <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.print()} className="print:hidden">
               Print
             </Button>
-            <LinkButton href={fileUrl(`/reports/${key}`, { ...query, format: 'xlsx' })} external icon={<Download className="size-4" />}>
+            <LinkButton href={fileUrl(`/reports/${key}`, { ...query, format: 'xlsx' })} download icon={<Download className="size-4" />}>
               Excel
             </LinkButton>
           </>
@@ -65,9 +65,9 @@ export default function ReportPage() {
         <PageLoader />
       ) : (
         <div className={cn('space-y-5 transition-opacity', isFetching && 'opacity-60')}>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {report.summary.map((s) => (
-              <StatCard key={s.label} label={s.label} value={formatCell(s.value, s.type)} tone={s.tone ?? 'default'} />
+              <StatCard key={s.label} label={s.label} value={formatCell(s.value, s.type)} tone={s.tone ?? 'default'} compact />
             ))}
           </div>
           <Card>

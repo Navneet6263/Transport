@@ -63,10 +63,21 @@ interface LinkButtonProps {
   icon?: ReactNode;
   className?: string;
   children?: ReactNode;
+  /** Opens in a new tab (e.g. a PDF to view). */
   external?: boolean;
+  /** File download (e.g. Excel): saves in place, no blank tab – nicer on phones. */
+  download?: boolean;
 }
 
-export function LinkButton({ href, variant = 'primary', size = 'md', icon, className, children, external }: LinkButtonProps) {
+export function LinkButton({ href, variant = 'primary', size = 'md', icon, className, children, external, download }: LinkButtonProps) {
+  if (download) {
+    return (
+      <a href={href} download className={buttonClass(variant, size, className)}>
+        {icon}
+        {children}
+      </a>
+    );
+  }
   if (external) {
     return (
       <a href={href} target="_blank" rel="noreferrer" className={buttonClass(variant, size, className)}>

@@ -44,6 +44,7 @@ export function UserMenu({ compact }: { compact?: boolean }) {
         className={cn('flex w-full items-center gap-3 rounded-xl text-left', !compact && 'p-2 hover:bg-black/[0.04]')}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={`Account menu for ${me.name}`}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[13px] font-semibold text-white">
           {initials(me.name)}
@@ -71,11 +72,12 @@ export function UserMenu({ compact }: { compact?: boolean }) {
           <Link
             href="/settings?tab=account"
             onClick={() => setOpen(false)}
+            role="menuitem"
             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-black/[0.04]"
           >
             <KeyRound className="size-4 text-ink-soft" /> Change password
           </Link>
-          <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-600 hover:bg-red-50">
+          <button onClick={logout} role="menuitem" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-600 hover:bg-red-50">
             <LogOut className="size-4" /> Sign out
           </button>
         </div>

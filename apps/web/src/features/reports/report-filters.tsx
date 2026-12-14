@@ -38,7 +38,7 @@ export function ReportFilters({ filters, value, onChange }: { filters: ReportFil
   return (
     <div className="space-y-3">
       {filters.includes('date') && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap">
+        <div className="relative -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap">
           {PRESETS.map((p) => {
             const [from, to] = p.range();
             const active = (value.from ?? '') === from && (value.to ?? '') === to;

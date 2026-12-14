@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, DataItem } from '@/components/ui/card';
@@ -11,6 +12,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageLoader } from '@/components/ui/spinner';
 import { DocumentsPanel } from '@/features/consignments/documents-panel';
+import { TransporterPaymentDialog } from '@/features/transporter-details/transporter-payment-dialog';
 import { api } from '@/lib/api';
 import { fmtDate, inr, round2 } from '@/lib/format';
 import { INVOICE_STATUS, PAYMENT_STATUS, POD_STATUS } from '@/lib/labels';
@@ -25,6 +27,7 @@ export default function ConsignmentDetailPage() {
   const router = useRouter();
   const confirm = useConfirm();
   const { isAdmin } = useMe();
+  const [payOpen, setPayOpen] = useState(false);
   const { data: c } = useQuery({ queryKey: ['consignment', id], queryFn: () => api<Consignment>(`/consignments/${id}`) });
 
   const remove = useAction(() => api(`/consignments/${id}`, { method: 'DELETE' }), {
@@ -96,7 +99,7 @@ export default function ConsignmentDetailPage() {
         </Link>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card>
             <CardHeader title="Trip" />
@@ -176,9 +179,9 @@ export default function ConsignmentDetailPage() {
                 <DataItem label="Advance status" value={<StatusBadge map={PAYMENT_STATUS} value={c.advanceStatus} />} />
                 <DataItem label="Balance status" value={<StatusBadge map={PAYMENT_STATUS} value={c.balanceStatus} />} />
               </dl>
-              <LinkButton href={`/transporter-details?search=${c.lrNo}`} variant="secondary" size="sm" className="mt-4 w-full">
+              <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setPayOpen(true)}>
                 Update transporter payment
-              </LinkButton>
+              </Button>
             </CardBody>
           </Card>
           <DocumentsPanel consignmentId={c.id} documents={c.documents} canDelete={!locked} />
@@ -187,6 +190,7 @@ export default function ConsignmentDetailPage() {
           </p>
         </div>
       </div>
+      <TransporterPaymentDialog row={payOpen ? c : null} onClose={() => setPayOpen(false)} />
     </>
   );
 }

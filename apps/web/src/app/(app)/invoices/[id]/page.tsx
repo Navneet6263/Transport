@@ -25,7 +25,7 @@ export default function InvoiceDetailPage() {
   const { data: inv } = useQuery({ queryKey: ['invoice', id], queryFn: () => api<InvoiceDetail>(`/invoices/${id}`) });
   const removePayment = useAction((pid: string) => api(`/payments/${pid}`, { method: 'DELETE' }), {
     success: 'Payment deleted',
-    invalidate: [['invoice'], ['invoices'], ['payments'], ['dashboard']],
+    invalidate: [['invoice'], ['invoices'], ['payments'], ['dashboard'], ['report']],
   });
 
   if (!inv) return <PageLoader />;
@@ -64,7 +64,7 @@ export default function InvoiceDetailPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title={`LRs (${inv.items.length})`} />
           <CardBody className="px-0 sm:px-0">
@@ -108,9 +108,9 @@ export default function InvoiceDetailPage() {
                 {inv.status === 'APPROVED' && (
                   <>
                     <Line label="Received (incl. TDS)" value={inr(inv.amountReceived)} />
-                    <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center justify-between gap-2 pt-1">
                       <dt className="font-medium">Balance</dt>
-                      <dd className="flex items-center gap-2">
+                      <dd className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
                         <StatusBadge map={COLLECTION_STATUS} value={inv.collectionStatus} />
                         <span className="font-semibold tabular">{inr(balance)}</span>
                       </dd>
@@ -126,10 +126,10 @@ export default function InvoiceDetailPage() {
             <CardBody>
               <dl className="grid grid-cols-2 gap-4">
                 <DataItem className="col-span-2" label="Company" value={inv.customer.name} />
-                <DataItem label="GSTIN" value={inv.customer.gstin} />
+                <DataItem className="col-span-2" label="GSTIN" value={inv.customer.gstin} />
                 <DataItem label="State" value={inv.customer.state} />
                 <DataItem label="Phone" value={inv.customer.phone} />
-                <DataItem label="Email" value={inv.customer.email} />
+                <DataItem className="col-span-2 break-all" label="Email" value={inv.customer.email} />
               </dl>
             </CardBody>
           </Card>

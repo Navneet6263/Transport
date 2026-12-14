@@ -12,7 +12,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-1 pl-3 pr-1 text-sm">
       {label}
-      <button onClick={onRemove} className="rounded-full p-0.5 text-ink-soft hover:bg-black/10 hover:text-ink" aria-label={`Remove ${label}`}>
+      <button onClick={onRemove} className="-my-1.5 grid size-7 place-items-center rounded-full text-ink-soft hover:bg-black/10 hover:text-ink" aria-label={`Remove ${label}`}>
         <X className="size-3.5" />
       </button>
     </span>
@@ -33,7 +33,7 @@ export function LookupsCard() {
   const removeMaterial = useAction((id: string) => api(`/lookups/materials/${id}`, { method: 'DELETE' }), { invalidate: [['materials']] });
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader title="Type of load" description="Options in the trip form dropdown." />
         <CardBody className="space-y-4">

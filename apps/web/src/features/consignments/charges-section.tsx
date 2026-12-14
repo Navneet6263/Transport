@@ -89,7 +89,7 @@ export function TransporterSection({ form }: { form: Form }) {
     <Card>
       <CardHeader title="Transporter & vehicle" description="Who carries the load and what we pay them." icon={<Truck className="size-4.5" />} />
       <CardBody>
-        <FormGrid>
+        <FormGrid cols={2}>
           <Field label="Transporter name" htmlFor="transporterId" required error={e.transporterId?.message}>
             <Controller
               control={control}
@@ -110,14 +110,13 @@ export function TransporterSection({ form }: { form: Form }) {
           <Field label="Vehicle no." htmlFor="vehicleNo" required error={e.vehicleNo?.message}>
             <Input id="vehicleNo" className="font-mono uppercase" placeholder="UP32AB1234" invalid={!!e.vehicleNo} {...register('vehicleNo')} />
           </Field>
-          <div className="hidden lg:block" />
           <Field label="Freight" htmlFor="freight" required error={e.freight?.message}>
             <Input id="freight" type="number" inputMode="decimal" step="0.01" leading="₹" className="tabular" invalid={!!e.freight} {...register('freight', asNumber)} />
           </Field>
           <Field label="Advance" htmlFor="advance" error={e.advance?.message}>
             <Input id="advance" type="number" inputMode="decimal" step="0.01" leading="₹" className="tabular" invalid={!!e.advance} {...register('advance', asNumber)} />
           </Field>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[13px] font-medium">Balance</span>
             <div className="flex h-11 items-center rounded-xl bg-zinc-50 px-3.5 text-[15px] font-semibold tabular sm:h-10 sm:text-sm">
               {inr(balance)}

@@ -73,7 +73,7 @@ export function BrandingCard({ settings }: { settings: Settings }) {
         description="The signature is added to an invoice only after an admin approves it. Use a PNG with a transparent background for best results."
       />
       <CardBody>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <AssetSlot asset="logo" present={settings.hasLogo} version={settings.updatedAt} />
           <AssetSlot asset="signature" present={settings.hasSignature} version={settings.updatedAt} />
         </div>

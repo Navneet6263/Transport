@@ -38,7 +38,7 @@ export function TagInput({ value, onChange, max = 10, placeholder, id }: TagInpu
           <button
             type="button"
             onClick={() => onChange(value.filter((t) => t !== tag))}
-            className="rounded p-0.5 text-ink-soft hover:bg-black/10 hover:text-ink"
+            className="-my-1.5 -mr-1 grid size-7 place-items-center rounded-full text-ink-soft hover:bg-black/10 hover:text-ink"
             aria-label={`Remove ${tag}`}
           >
             <X className="size-3.5" />

@@ -8,18 +8,20 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field, FormGrid } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { pick } from '@/lib/pick';
 import { useAction } from '@/lib/queries';
 import type { Settings } from '@/lib/types';
 
-type Values = Pick<Settings, 'invoicePrefix' | 'sacCode' | 'gstRate' | 'gstReverseCharge' | 'invoiceTerms'>;
+const FIELDS = ['invoicePrefix', 'sacCode', 'gstRate', 'gstReverseCharge', 'invoiceTerms'] as const;
+type Values = Pick<Settings, (typeof FIELDS)[number]>;
 
 export function InvoiceSettings({ settings }: { settings: Settings }) {
-  const { register, handleSubmit, reset, watch, formState } = useForm<Values>({ defaultValues: settings });
-  useEffect(() => reset(settings), [settings, reset]);
+  const { register, handleSubmit, reset, watch, formState } = useForm<Values>({ defaultValues: pick(settings, FIELDS) });
+  useEffect(() => reset(pick(settings, FIELDS)), [settings, reset]);
   const prefix = watch('invoicePrefix');
 
   const save = useAction(
-    (v: Values) => api<Settings>('/settings', { method: 'PUT', body: { ...v, gstRate: Number(v.gstRate), invoicePrefix: v.invoicePrefix.toUpperCase() } }),
+    (v: Values) => api<Settings>('/settings', { method: 'PUT', body: { ...pick(v, FIELDS), gstRate: Number(v.gstRate), invoicePrefix: v.invoicePrefix.toUpperCase() } }),
     { success: 'Invoice settings saved', invalidate: [['settings']] },
   );
 

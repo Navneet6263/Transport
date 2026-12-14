@@ -9,19 +9,21 @@ import { Field, FormGrid } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { STATES } from '@/features/vendors/party-schema';
 import { api } from '@/lib/api';
+import { pick } from '@/lib/pick';
 import { useAction } from '@/lib/queries';
 import type { Settings } from '@/lib/types';
 
-type Values = Pick<
-  Settings,
-  'companyName' | 'address' | 'city' | 'state' | 'pincode' | 'phone' | 'email' | 'gstin' | 'pan' | 'bankName' | 'bankAccountNo' | 'bankIfsc' | 'bankBranch'
->;
+const FIELDS = [
+  'companyName', 'address', 'city', 'state', 'pincode', 'phone', 'email', 'gstin', 'pan',
+  'bankName', 'bankAccountNo', 'bankIfsc', 'bankBranch',
+] as const;
+type Values = Pick<Settings, (typeof FIELDS)[number]>;
 
 export function CompanyForm({ settings }: { settings: Settings }) {
-  const { register, handleSubmit, reset, formState } = useForm<Values>({ defaultValues: settings });
-  useEffect(() => reset(settings), [settings, reset]);
+  const { register, handleSubmit, reset, formState } = useForm<Values>({ defaultValues: pick(settings, FIELDS) });
+  useEffect(() => reset(pick(settings, FIELDS)), [settings, reset]);
 
-  const save = useAction((v: Values) => api<Settings>('/settings', { method: 'PUT', body: v }), {
+  const save = useAction((v: Values) => api<Settings>('/settings', { method: 'PUT', body: pick(v, FIELDS) }), {
     success: 'Company details saved',
     invalidate: [['settings']],
   });

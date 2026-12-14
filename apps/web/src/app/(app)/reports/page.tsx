@@ -22,7 +22,7 @@ export default function ReportsPage() {
     <>
       <PageHeader title="Reports" description="Every report can be filtered, printed and downloaded as Excel." />
       {!data ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-[var(--radius-card)]" />
           ))}
@@ -37,7 +37,7 @@ export default function ReportsPage() {
                 <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-soft">
                   {g.icon} {g.title}
                 </h2>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {reports.map((r) => (
                     <Link
                       key={r.key}
