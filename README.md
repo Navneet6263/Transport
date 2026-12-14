@@ -63,7 +63,11 @@ To update later: `cd /root/Transport && git pull`, then run the same install com
 It prints the URL and the first admin password. Updates keep the database, uploads and secrets.
 
 - Secrets live in `/opt/srl-tms/shared/api.env`, and uploads in `/opt/srl-tms/shared/uploads`.
-- Back up both of these, plus a `pg_dump srl_tms`.
+- The app has its own database `srl_tms` and its own database user `srl_tms`. Other databases on the server are never touched.
+- **Backup:** `bash deploy/backup.sh` writes a DB dump and the uploads to `/root/srl-tms-backups` and keeps 14 days. To run it nightly:
+  `(crontab -l 2>/dev/null | grep -v deploy/backup.sh; echo "30 2 * * * bash /root/Transport/deploy/backup.sh >> /var/log/srl-backup.log 2>&1") | crontab -`
+- **Restore:** `sudo -u postgres pg_restore --clean --if-exists --no-owner --role=srl_tms -d srl_tms FILE.dump`
+- **Remove everything:** `bash deploy/uninstall.sh`. It takes a final backup, then deletes only what `install.sh` created: services, Nginx site and certificate, the `srl_tms` database and user, `/opt/srl-tms` and `/opt/srl-node`.
 - With `DOMAIN=…` the script gets a Let's Encrypt certificate and switches the session cookie to HTTPS-only. Without a domain the app runs on plain HTTP, which is fine for a demo.
 
 ## Production (manual)
