@@ -1,0 +1,21 @@
+{
+  "name": "srl-tms",
+  "private": true,
+  "description": "SRL Logistics – Transport Management System",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "install:all": "npm --prefix apps/api install && npm --prefix apps/web install",
+    "db:local": "npm --prefix apps/api run db:local",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "db:deploy": "npm --prefix apps/api run db:deploy",
+    "db:seed": "npm --prefix apps/api run db:seed",
+    "dev:api": "npm --prefix apps/api run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
+    "start:api": "npm --prefix apps/api run start",
+    "start:web": "npm --prefix apps/web run start",
+    "typecheck": "npm --prefix apps/api run typecheck && npm --prefix apps/web exec tsc -- --noEmit"
+  }
+}

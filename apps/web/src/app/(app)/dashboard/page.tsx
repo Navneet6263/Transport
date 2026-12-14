@@ -1,0 +1,111 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, CalendarDays, FileClock, Plus, Receipt, Truck, Wallet, TrendingUp, FileWarning } from 'lucide-react';
+import { LinkButton } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/spinner';
+import { StatCard } from '@/components/ui/stat-card';
+import { BillingChart } from '@/features/dashboard/billing-chart';
+import { RecentTrips } from '@/features/dashboard/recent-trips';
+import { TopDues } from '@/features/dashboard/top-dues';
+import { api } from '@/lib/api';
+import { inrCompact } from '@/lib/format';
+import type { DashboardData } from '@/lib/types';
+import { useMe } from '@/lib/use-me';
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+export default function DashboardPage() {
+  const { me } = useMe();
+  const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: () => api<DashboardData>('/dashboard') });
+  const k = data?.kpis;
+
+  return (
+    <>
+      <PageHeader
+        title={`${greeting()}${me ? `, ${me.name.split(' ')[0]}` : ''}`}
+        description={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        actions={
+          <>
+            <LinkButton href="/invoices/new" variant="secondary" icon={<Receipt className="size-4" />}>
+              New invoice
+            </LinkButton>
+            <LinkButton href="/consignments/new" icon={<Plus className="size-4" />}>
+              New trip
+            </LinkButton>
+          </>
+        }
+      />
+
+      {isLoading || !k ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-[var(--radius-card)]" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatCard label="Trips today" value={k.tripsToday} sub={`${k.tripsThisMonth} this month`} icon={<CalendarDays className="size-4" />} href="/consignments" />
+          <StatCard label="Billing this month" value={inrCompact(k.billingThisMonth)} sub="Taxable value" icon={<TrendingUp className="size-4" />} href="/reports/trips" />
+          <StatCard
+            label="Customer outstanding"
+            value={inrCompact(k.outstanding)}
+            tone={k.outstanding ? 'bad' : 'good'}
+            icon={<Wallet className="size-4" />}
+            href="/reports/customer-outstanding"
+          />
+          <StatCard
+            label="Due to transporters"
+            value={inrCompact(k.transporterDue)}
+            tone={k.transporterDue ? 'warn' : 'good'}
+            icon={<Truck className="size-4" />}
+            href="/transporter-details"
+          />
+          <StatCard
+            label="Awaiting approval"
+            value={k.pendingApproval}
+            sub="Invoices to sign"
+            tone={k.pendingApproval ? 'warn' : 'default'}
+            icon={<FileClock className="size-4" />}
+            href="/invoices?status=PENDING_APPROVAL"
+          />
+          <StatCard label="POD pending" value={k.podPending} tone={k.podPending ? 'warn' : 'good'} icon={<FileWarning className="size-4" />} href="/reports/pod-pending" />
+          <StatCard
+            label="Trips not invoiced"
+            value={k.notInvoiced}
+            tone={k.notInvoiced ? 'warn' : 'good'}
+            icon={<AlertCircle className="size-4" />}
+            href="/consignments?invoiced=no"
+          />
+          {k.marginThisMonth !== null ? (
+            <StatCard
+              label="Margin this month"
+              value={inrCompact(k.marginThisMonth)}
+              tone={k.marginThisMonth >= 0 ? 'good' : 'bad'}
+              sub="Billing − freight"
+              icon={<TrendingUp className="size-4" />}
+              href="/reports/profit"
+            />
+          ) : (
+            <StatCard label="Trips this month" value={k.tripsThisMonth} icon={<CalendarDays className="size-4" />} />
+          )}
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <BillingChart data={data?.chart} />
+        </div>
+        <TopDues data={data?.topDues} />
+      </div>
+
+      <div className="mt-6">
+        <RecentTrips rows={data?.recent} loading={isLoading} />
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,298 @@
+// SRL Logistics – Transport Management System
+// Money is stored as Decimal(12,2). Dates without time use @db.Date.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+enum PodStatus {
+  NOT_RECEIVED
+  RECEIVED
+}
+
+enum DocumentType {
+  POD
+  MAIL_COPY
+  LOADING_SLIP
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum CollectionStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(MANAGER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  consignments      Consignment[]     @relation("ConsignmentCreatedBy")
+  invoicesCreated   Invoice[]         @relation("InvoiceCreatedBy")
+  invoicesApproved  Invoice[]         @relation("InvoiceApprovedBy")
+  documents         Document[]
+  customerPayments  CustomerPayment[]
+}
+
+/// Single-row table (id = 1) holding company + invoice configuration.
+model Setting {
+  id                Int      @id @default(1)
+  companyName       String   @default("SRL Logistics")
+  address           String   @default("")
+  city              String   @default("")
+  state             String   @default("")
+  pincode           String   @default("")
+  phone             String   @default("")
+  email             String   @default("")
+  gstin             String   @default("")
+  pan               String   @default("")
+  bankName          String   @default("")
+  bankAccountNo     String   @default("")
+  bankIfsc          String   @default("")
+  bankBranch        String   @default("")
+  invoicePrefix     String   @default("SRL")
+  sacCode           String   @default("996511")
+  gstRate           Decimal  @default(5) @db.Decimal(5, 2)
+  gstReverseCharge  Boolean  @default(true)
+  invoiceTerms      String   @default("")
+  logoPath          String?
+  signaturePath     String?
+  updatedAt         DateTime @updatedAt
+}
+
+model Transporter {
+  id            String   @id @default(cuid())
+  name          String
+  ownerName     String   @default("")
+  phone         String   @default("")
+  email         String   @default("")
+  gstin         String   @default("")
+  pan           String   @default("")
+  address       String   @default("")
+  city          String   @default("")
+  state         String   @default("")
+  pincode       String   @default("")
+  bankAccountNo String   @default("")
+  bankIfsc      String   @default("")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  consignments Consignment[]
+
+  @@index([name])
+}
+
+/// "Vendor Company" in the client brief = the party we bill (Bill to Party).
+model Customer {
+  id            String   @id @default(cuid())
+  name          String
+  contactPerson String   @default("")
+  phone         String   @default("")
+  email         String   @default("")
+  gstin         String   @default("")
+  pan           String   @default("")
+  address       String   @default("")
+  city          String   @default("")
+  state         String   @default("")
+  pincode       String   @default("")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  consignments Consignment[]
+  invoices     Invoice[]
+
+  @@index([name])
+}
+
+/// Remembered "Type of Material" values – grows automatically as users type new ones.
+model Material {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model LoadType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// One row per LR – "Daily Vehicle Loaded".
+model Consignment {
+  id                String   @id @default(cuid())
+  lrNo              String   @unique
+  consignmentDate   DateTime @db.Date
+  fromLocation      String
+  toLocation        String
+  actualDestination String   @default("")
+  materialType      String
+  loadType          String
+  extraRemark       String   @default("")
+  consignorName     String
+  consigneeName     String
+  consignorInvoiceNos String[]
+
+  // Billing side (what we charge the customer)
+  srlRate               Decimal @db.Decimal(12, 2)
+  srlRateRemark         String  @default("")
+  extraCharges          Decimal @default(0) @db.Decimal(12, 2)
+  extraChargesRemark    String  @default("")
+  detentionCharges      Decimal @default(0) @db.Decimal(12, 2)
+  detentionRemark       String  @default("")
+  changeDeliveryCharges Decimal @default(0) @db.Decimal(12, 2)
+  changeDeliveryRemark  String  @default("")
+  unloadingCharges      Decimal @default(0) @db.Decimal(12, 2)
+  unloadingRemark       String  @default("")
+  gstRate               Decimal @db.Decimal(5, 2)
+  taxableAmount         Decimal @db.Decimal(12, 2)
+  gstAmount             Decimal @db.Decimal(12, 2)
+  totalAmount           Decimal @db.Decimal(12, 2)
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  // Transporter side (what we pay the vehicle owner)
+  transporterId     String
+  transporter       Transporter   @relation(fields: [transporterId], references: [id])
+  vehicleNo         String
+  freight           Decimal       @db.Decimal(12, 2)
+  advance           Decimal       @default(0) @db.Decimal(12, 2)
+  advancePaidOn     DateTime?     @db.Date
+  advanceStatus     PaymentStatus @default(UNPAID)
+  balancePaidOn     DateTime?     @db.Date
+  balanceStatus     PaymentStatus @default(UNPAID)
+  podStatus         PodStatus     @default(NOT_RECEIVED)
+
+  invoiceId String?
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id])
+
+  createdById String
+  createdBy   User     @relation("ConsignmentCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  documents    Document[]
+  invoiceItems InvoiceItem[]
+
+  @@index([consignmentDate])
+  @@index([customerId])
+  @@index([transporterId])
+}
+
+model Document {
+  id            String       @id @default(cuid())
+  consignmentId String
+  consignment   Consignment  @relation(fields: [consignmentId], references: [id], onDelete: Cascade)
+  type          DocumentType
+  originalName  String
+  storedName    String
+  mimeType      String
+  size          Int
+  uploadedById  String
+  uploadedBy    User         @relation(fields: [uploadedById], references: [id])
+  createdAt     DateTime     @default(now())
+
+  @@index([consignmentId])
+}
+
+model Invoice {
+  id              String           @id @default(cuid())
+  invoiceNo       String           @unique
+  invoiceDate     DateTime         @db.Date
+  financialYear   String
+  customerId      String
+  customer        Customer         @relation(fields: [customerId], references: [id])
+  status          InvoiceStatus    @default(DRAFT)
+  gstRate         Decimal          @db.Decimal(5, 2)
+  reverseCharge   Boolean
+  taxableAmount   Decimal          @db.Decimal(12, 2)
+  gstAmount       Decimal          @db.Decimal(12, 2)
+  totalAmount     Decimal          @db.Decimal(12, 2)
+  amountReceived  Decimal          @default(0) @db.Decimal(12, 2)
+  collectionStatus CollectionStatus @default(UNPAID)
+  rejectionNote   String           @default("")
+
+  createdById  String
+  createdBy    User      @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  approvedById String?
+  approvedBy   User?     @relation("InvoiceApprovedBy", fields: [approvedById], references: [id])
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  items        InvoiceItem[]
+  consignments Consignment[]
+  payments     CustomerPayment[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+/// Snapshot of each LR's amounts at the time it was invoiced.
+model InvoiceItem {
+  id            String      @id @default(cuid())
+  invoiceId     String
+  invoice       Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  consignmentId String
+  consignment   Consignment @relation(fields: [consignmentId], references: [id])
+  taxableAmount Decimal     @db.Decimal(12, 2)
+  gstAmount     Decimal     @db.Decimal(12, 2)
+  totalAmount   Decimal     @db.Decimal(12, 2)
+
+  @@unique([invoiceId, consignmentId])
+}
+
+/// Per financial-year running number for invoice numbering (e.g. SRL/25-26/001).
+model InvoiceSequence {
+  financialYear String @id
+  lastNumber    Int    @default(0)
+}
+
+model CustomerPayment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  paymentDate DateTime @db.Date
+  amount      Decimal  @db.Decimal(12, 2)
+  tdsAmount   Decimal  @default(0) @db.Decimal(12, 2)
+  mode        String   @default("Bank Transfer")
+  reference   String   @default("")
+  note        String   @default("")
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([invoiceId])
+}
