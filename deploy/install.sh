@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SRL TMS – install or update on an Ubuntu 22.04 / 24.04 server.
 #
-#   sudo bash install.sh /root/srl-tms.tar.gz
+#   bash install.sh /root/Transport          # a git clone of this repo
+#   bash install.sh /root/srl-tms.tar.gz     # or an archive of it
 #
 # Safe to re-run: secrets, the database and uploads are kept; only the code is replaced.
 # It does not touch other apps on the server:
@@ -10,10 +11,11 @@
 #   - if port 80 already serves another site, the app is published on port 8050 instead
 #
 # With a domain (DNS A record already pointing at this server) it also gets free HTTPS:
-#   DOMAIN=transport.example.com bash install.sh /root/srl-tms.tar.gz
+#   DOMAIN=transport.example.com bash install.sh /root/Transport
 set -euo pipefail
 
-TARBALL="${1:-/root/srl-tms.tar.gz}"
+SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+SRC=$(realpath "$SRC")
 BASE=/opt/srl-tms
 APP="$BASE/app"
 SHARED="$BASE/shared"
@@ -33,7 +35,7 @@ port_in_use() { ss -ltnH "( sport = :$1 )" | grep -q .; }
 as_app() { sudo -u "$APP_USER" env PATH="$NODE_DIR/bin:/usr/bin:/bin" HOME="$BASE" "$@"; }
 
 [ "$(id -u)" -eq 0 ] || die "Run as root (sudo bash install.sh)."
-[ -f "$TARBALL" ] || die "Code archive not found: $TARBALL"
+[ -e "$SRC/apps/api/package.json" ] || [ -f "$SRC" ] || die "No SRL TMS code found at: $SRC"
 [ "$(uname -m)" = "x86_64" ] || die "This script expects an x86_64 server."
 cd /tmp
 for p in $API_PORT $WEB_PORT; do
@@ -128,7 +130,11 @@ fi
 say "Unpacking code"
 rm -rf "$APP.new"
 mkdir -p "$APP.new"
-tar -xzf "$TARBALL" -C "$APP.new"
+if [ -d "$SRC" ]; then
+  (cd "$SRC" && tar --exclude=.git --exclude=node_modules --exclude=.next --exclude=dist --exclude=.env -cf - .) | tar -xf - -C "$APP.new"
+else
+  tar -xzf "$SRC" -C "$APP.new"
+fi
 chown -R "$APP_USER:$APP_USER" "$APP.new"
 
 say "Building API"

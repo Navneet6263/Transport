@@ -47,18 +47,20 @@ Open http://localhost:3050.
 - systemd services `srl-api` and `srl-web`, which restart on reboot
 - Nginx
 
-From this folder on your PC:
+On the server, as root:
 
 ```bash
-tar --exclude=node_modules --exclude=.next --exclude=dist --exclude=uploads --exclude=.env -czf srl-tms.tar.gz package.json README.md deploy apps
-scp srl-tms.tar.gz deploy/install.sh root@SERVER_IP:/root/
-ssh root@SERVER_IP "bash /root/install.sh /root/srl-tms.tar.gz"
+apt-get install -y git
+git clone https://github.com/Navneet6263/Transport.git /root/Transport
+bash /root/Transport/deploy/install.sh /root/Transport
 
-# With a domain (add a DNS A record pointing to SERVER_IP first); this also gets free HTTPS:
-ssh root@SERVER_IP "DOMAIN=transport.example.com bash /root/install.sh /root/srl-tms.tar.gz"
+# With a domain (add a DNS A record pointing to the server first); this also gets free HTTPS:
+DOMAIN=transport.example.com bash /root/Transport/deploy/install.sh /root/Transport
 ```
 
-It prints the URL and the first admin password. Run the same three commands again to update. The database, uploads and secrets are kept.
+To update later: `cd /root/Transport && git pull`, then run the same install command again.
+
+It prints the URL and the first admin password. Updates keep the database, uploads and secrets.
 
 - Secrets live in `/opt/srl-tms/shared/api.env`, and uploads in `/opt/srl-tms/shared/uploads`.
 - Back up both of these, plus a `pg_dump srl_tms`.
