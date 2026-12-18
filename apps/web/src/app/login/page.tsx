@@ -78,9 +78,9 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="mx-auto mb-5 size-14 rounded-2xl shadow-sm" />
-          <h1 className="text-2xl font-semibold tracking-tight">SRL Logistics</h1>
-          <p className="mt-1 text-sm text-ink-soft">Sign in to continue</p>
+          <img src="/brand/srl-logo.png" alt="SRL Logistics – Logistical Solution to Move" className="mx-auto mb-6 w-56 sm:w-64" />
+          <h1 className="sr-only">SRL Logistics</h1>
+          <p className="text-sm text-ink-soft">Sign in to continue</p>
         </div>
         <div className="rounded-3xl border border-black/[0.06] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
           <Suspense>

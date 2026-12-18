@@ -14,8 +14,8 @@ import { PageLoader } from '@/components/ui/spinner';
 import { DocumentsPanel } from '@/features/consignments/documents-panel';
 import { TransporterPaymentDialog } from '@/features/transporter-details/transporter-payment-dialog';
 import { api } from '@/lib/api';
-import { fmtDate, inr, round2 } from '@/lib/format';
-import { INVOICE_STATUS, PAYMENT_STATUS, POD_STATUS } from '@/lib/labels';
+import { fmtDate, fmtVehicle, inr, lrLabel, round2 } from '@/lib/format';
+import { DEALER_POD_STATUS, INVOICE_STATUS, PAYMENT_STATUS, POD_STATUS } from '@/lib/labels';
 import { useAction } from '@/lib/queries';
 import type { Consignment } from '@/lib/types';
 import { useMe } from '@/lib/use-me';
@@ -31,7 +31,7 @@ export default function ConsignmentDetailPage() {
   const { data: c } = useQuery({ queryKey: ['consignment', id], queryFn: () => api<Consignment>(`/consignments/${id}`) });
 
   const remove = useAction(() => api(`/consignments/${id}`, { method: 'DELETE' }), {
-    success: 'Trip deleted',
+    success: 'Consignment deleted',
     invalidate: [['consignments'], ['dashboard']],
     onSuccess: () => router.replace('/consignments'),
   });
@@ -39,12 +39,13 @@ export default function ConsignmentDetailPage() {
   if (!c) return <PageLoader />;
   const locked = !!c.invoice && LOCKED.includes(c.invoice.status);
   const charges = [
-    ['SRL invoice rate', c.srlRate, c.srlRateRemark],
-    ['Extra charges', c.extraCharges, c.extraChargesRemark],
-    ['Detention charges', c.detentionCharges, c.detentionRemark],
-    ['Change in delivery', c.changeDeliveryCharges, c.changeDeliveryRemark],
-    ['Unloading charges', c.unloadingCharges, c.unloadingRemark],
+    ['SRL Invoice Rate', c.srlRate, c.srlRateRemark],
+    ['Extra Charges', c.extraCharges, c.extraChargesRemark],
+    ['Detention Charges', c.detentionCharges, c.detentionRemark],
+    ['Change In Delivery', c.changeDeliveryCharges, c.changeDeliveryRemark],
+    ['Unloading Charges', c.unloadingCharges, c.unloadingRemark],
   ] as const;
+  const paidOn = (status: string, date: string | null) => (status === 'PAID' ? `Paid ${fmtDate(date)}` : 'Unpaid');
 
   return (
     <>
@@ -52,11 +53,12 @@ export default function ConsignmentDetailPage() {
         back={{ href: '/consignments', label: 'Daily Vehicle Loaded' }}
         title={
           <span className="flex flex-wrap items-center gap-3">
-            LR {c.lrNo}
+            LR {lrLabel(c)}
             <StatusBadge map={POD_STATUS} value={c.podStatus} />
+            <StatusBadge map={DEALER_POD_STATUS} value={c.dealerPodStatus} />
           </span>
         }
-        description={`${fmtDate(c.consignmentDate)} · ${c.fromLocation} → ${c.toLocation} · ${c.vehicleNo}`}
+        description={`${fmtDate(c.consignmentDate)} · ${c.fromLocation} → ${c.toLocation} · ${fmtVehicle(c.vehicleNo)}`}
         actions={
           <>
             {isAdmin && !c.invoice && (
@@ -79,7 +81,7 @@ export default function ConsignmentDetailPage() {
             )}
             {!c.invoice && (
               <LinkButton href={`/invoices/new?customerId=${c.customerId}&lr=${c.id}`} icon={<FileText className="size-4" />}>
-                Create invoice
+                Create Invoice
               </LinkButton>
             )}
           </>
@@ -102,21 +104,23 @@ export default function ConsignmentDetailPage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card>
-            <CardHeader title="Trip" />
+            <CardHeader title="Consignment" />
             <CardBody>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
                 <DataItem label="From" value={c.fromLocation} />
                 <DataItem label="To" value={c.toLocation} />
-                <DataItem label="Actual destination" value={c.actualDestination} />
+                <DataItem label="Actual Destination" value={c.actualDestination} />
                 <DataItem label="Material" value={c.materialType} />
-                <DataItem label="Load type" value={c.loadType} />
-                <DataItem label="Vehicle" value={<span className="font-mono">{c.vehicleNo}</span>} />
+                <DataItem label="Load Type" value={c.loadType} />
+                <DataItem label="Vehicle" value={<span className="font-mono">{fmtVehicle(c.vehicleNo)}</span>} />
                 <DataItem label="Consignor" value={c.consignorName} />
                 <DataItem label="Consignee" value={c.consigneeName} />
-                <DataItem label="Bill to party" value={c.customer.name} />
+                <DataItem label="Bill To Party" value={c.customer.name} />
+                <DataItem label="Internal No." value={c.internalNo} />
+                {c.invoiceNote && <DataItem label="Line On Invoice" value={<span className="whitespace-pre-line">{c.invoiceNote}</span>} />}
                 <DataItem
                   className="col-span-2 sm:col-span-3"
-                  label="Consignor invoice no."
+                  label="Consignor Invoice No."
                   value={
                     c.consignorInvoiceNos.length ? (
                       <span className="flex flex-wrap gap-1.5">
@@ -169,18 +173,26 @@ export default function ConsignmentDetailPage() {
         <div className="space-y-5">
           <Card>
             <CardHeader title="Transporter" description={c.transporter.name} />
-            <CardBody>
-              <dl className="grid grid-cols-2 gap-4">
+            <CardBody className="@container">
+              <dl className="grid grid-cols-1 gap-4 @[15rem]:grid-cols-2">
                 <DataItem label="Owner" value={c.transporter.ownerName} />
                 <DataItem label="Phone" value={c.transporter.phone && <a href={`tel:${c.transporter.phone}`} className="text-brand-600">{c.transporter.phone}</a>} />
                 <DataItem label="Freight" value={inr(c.freight)} />
+                {c.transporterDetention > 0 && <DataItem label="Detention" value={inr(c.transporterDetention)} />}
+                {c.transporterUnloading > 0 && <DataItem label="Unloading" value={inr(c.transporterUnloading)} />}
+                {c.transporterExtraRun > 0 && <DataItem label="Extra Run" value={inr(c.transporterExtraRun)} />}
+                <DataItem label="Total Payable" value={inr(c.transporterPayable)} />
                 <DataItem label="Advance" value={inr(c.advance)} />
-                <DataItem label="Balance" value={inr(round2(c.freight - c.advance))} />
-                <DataItem label="Advance status" value={<StatusBadge map={PAYMENT_STATUS} value={c.advanceStatus} />} />
-                <DataItem label="Balance status" value={<StatusBadge map={PAYMENT_STATUS} value={c.balanceStatus} />} />
+                <DataItem label="Balance" value={inr(round2(c.transporterPayable - c.advance))} />
+                <DataItem label="Advance Payment" value={<StatusBadge map={PAYMENT_STATUS} value={c.advanceStatus} />} />
+                <DataItem label="Advance Paid Date" value={paidOn(c.advanceStatus, c.advancePaidOn)} />
+                <DataItem label="Balance Payment" value={<StatusBadge map={PAYMENT_STATUS} value={c.balanceStatus} />} />
+                <DataItem label="Balance Paid Date" value={paidOn(c.balanceStatus, c.balancePaidOn)} />
+                <DataItem label="Original POD" value={<StatusBadge map={POD_STATUS} value={c.podStatus} />} />
+                <DataItem label="Dealer POD" value={<StatusBadge map={DEALER_POD_STATUS} value={c.dealerPodStatus} />} />
               </dl>
               <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setPayOpen(true)}>
-                Update transporter payment
+                Update Payment & POD
               </Button>
             </CardBody>
           </Card>

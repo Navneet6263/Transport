@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -12,6 +12,8 @@ export class UpdateSettingsDto {
   @IsOptional() @IsString() @MaxLength(20) phone?: string;
 
   @IsOptional() @ValidateIf((o: UpdateSettingsDto) => !!o.email) @IsEmail() email?: string;
+  @IsOptional() @IsString() @MaxLength(80) website?: string;
+  @IsOptional() @IsString() @MaxLength(80) tagline?: string;
 
   @IsOptional()
   @ValidateIf((o: UpdateSettingsDto) => !!o.gstin)
@@ -31,6 +33,9 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Matches(/^[A-Z0-9-]{1,10}$/, { message: 'Prefix can use A-Z, 0-9 and "-" (max 10)' })
   invoicePrefix?: string;
+
+  @IsOptional() @IsIn(['SIMPLE', 'PREFIX_FY']) invoiceNumberStyle?: 'SIMPLE' | 'PREFIX_FY';
+  @IsOptional() @IsInt() @Min(1) @Max(99_999_999) invoiceNextNumber?: number;
 
   @IsOptional() @IsString() @MaxLength(10) sacCode?: string;
 

@@ -26,7 +26,7 @@ export function StatCard({ label, value, sub, icon, tone = 'default', href, comp
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-medium text-ink-soft">{label}</p>
+        <p className="text-[13px] font-medium text-ink-soft capitalize">{label}</p>
         {icon && <span className="text-ink-soft/70">{icon}</span>}
       </div>
       {/* overflow-wrap is only a safety net: a huge figure wraps instead of pushing the page sideways. */}

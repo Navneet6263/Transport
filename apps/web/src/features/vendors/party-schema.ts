@@ -19,8 +19,16 @@ export const partySchema = z.object({
   city: z.string().trim().max(80).optional(),
   state: z.string().trim().max(80).optional(),
   pincode: optional(/^[1-9][0-9]{5}$/, 'Enter a valid 6-digit pincode'),
-  bankAccountNo: z.string().trim().max(30).optional(),
-  bankIfsc: optional(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC format is invalid'),
+  bankAccounts: z
+    .array(
+      z.object({
+        bankName: z.string().trim().max(80).optional(),
+        accountName: z.string().trim().max(80).optional(),
+        accountNo: z.string().trim().min(4, 'Enter the account number').max(30),
+        ifsc: optional(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC format is invalid'),
+      }),
+    )
+    .max(10, 'Up to 10 bank accounts'),
   isActive: z.boolean(),
 });
 
@@ -51,6 +59,15 @@ export function toPayload(kind: PartyKind, v: PartyValues) {
     isActive: v.isActive,
   };
   return kind === 'transporter'
-    ? { ...base, ownerName: v.ownerName?.trim() || '', bankAccountNo: v.bankAccountNo?.trim() || '', bankIfsc: upper(v.bankIfsc) }
+    ? {
+        ...base,
+        ownerName: v.ownerName?.trim() || '',
+        bankAccounts: v.bankAccounts.map((a) => ({
+          bankName: a.bankName?.trim() || '',
+          accountName: a.accountName?.trim() || '',
+          accountNo: a.accountNo.trim(),
+          ifsc: upper(a.ifsc),
+        })),
+      }
     : { ...base, contactPerson: v.contactPerson?.trim() || '' };
 }

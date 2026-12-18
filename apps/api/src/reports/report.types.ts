@@ -39,6 +39,7 @@ export const REPORT_KEYS = [
   'pod-pending',
   'outstanding',
   'customer-outstanding',
+  'outstanding-daily',
   'collections',
   'gst-register',
   'profit',
@@ -68,5 +69,7 @@ export interface ReportDefinition {
   /** Filters the UI should show for this report. */
   filters: Array<'date' | 'customer' | 'transporter' | 'advanceStatus' | 'balanceStatus' | 'podStatus'>;
   roles?: Role[];
+  /** Left out of the Reports menu (the link still works). */
+  hidden?: boolean;
   run(ctx: ReportContext): Promise<Omit<ReportResult, 'key' | 'title'>>;
 }

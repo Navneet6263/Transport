@@ -8,7 +8,7 @@ export default function NewConsignmentPage() {
   return (
     <>
       <PageHeader
-        title="Add trip"
+        title="Add Consignment"
         description="Enter the vehicle loaded today. Fields marked * are required."
         back={{ href: '/consignments', label: 'Daily Vehicle Loaded' }}
       />

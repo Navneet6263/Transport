@@ -1,13 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import { ListPlus, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { fmtDate, inr } from '@/lib/format';
+import { fmtDate, fmtVehicle, inr, lrLabel } from '@/lib/format';
 import type { Consignment, ConsignmentRow } from '@/lib/types';
 
 interface Props {
@@ -16,15 +16,19 @@ interface Props {
   /** Id of the invoice being edited – its own LRs are not "taken". */
   invoiceId?: string;
   onAdd: (lr: ConsignmentRow | Consignment) => void;
+  /** Add several LRs at once ("Add all" for a date range). */
+  onAddMany: (lrs: ConsignmentRow[]) => void;
 }
 
 /**
- * Two ways to add LRs:
- *  1. Type an SRL LR No. → details load automatically (as the client asked).
- *  2. Tick from the list of this customer's LRs that are not invoiced yet.
+ * Two ways to add LRs (client: "by LR No. or by date"):
+ *  1. Type an SRL LR No. → details load automatically.
+ *  2. Pick a date range → this party's LRs not invoiced yet in that range; add one or all.
  */
-export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
+export function LrPicker({ customerId, selectedIds, invoiceId, onAdd, onAddMany }: Props) {
   const [lrNo, setLrNo] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [error, setError] = useState('');
   const [looking, setLooking] = useState(false);
 
@@ -33,7 +37,10 @@ export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
     queryFn: () => api<ConsignmentRow[]>(`/invoices/uninvoiced/${customerId}`),
     enabled: !!customerId,
   });
-  const available = (open ?? []).filter((c) => !selectedIds.includes(c.id));
+  const day = (iso: string) => iso.slice(0, 10);
+  const available = (open ?? []).filter(
+    (c) => !selectedIds.includes(c.id) && (!from || day(c.consignmentDate) >= from) && (!to || day(c.consignmentDate) <= to),
+  );
 
   async function lookup() {
     const value = lrNo.trim();
@@ -60,7 +67,7 @@ export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
     <div className="space-y-4">
       <div>
         <label htmlFor="lr-lookup" className="text-[13px] font-medium">
-          Add by SRL LR No.
+          1 · Add By SRL LR No.
         </label>
         <div className="mt-1.5 flex gap-2">
           <div className="flex-1">
@@ -75,7 +82,7 @@ export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
                 }
               }}
               className="uppercase placeholder:normal-case"
-              placeholder="e.g. SRL1234, then Enter"
+              placeholder="e.g. 14595, then Enter"
               invalid={!!error}
             />
           </div>
@@ -87,12 +94,21 @@ export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
       </div>
 
       {customerId && (
-        <div>
-          <p className="mb-2 text-[13px] font-medium">
-            Not yet invoiced for this party <span className="text-ink-soft">({available.length})</span>
-          </p>
+        <div className="@container">
+          <p className="mb-2 text-[13px] font-medium">2 · Or Add By Date</p>
+          {/* Sized by the card, not the viewport – the picker sits in a narrow column on laptops. */}
+          <div className="mb-2 grid grid-cols-2 gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <Input type="date" aria-label="LR date from" className="min-w-0" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" aria-label="LR date to" className="min-w-0" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Button variant="secondary" className="col-span-2 @md:col-span-1" disabled={!available.length} onClick={() => onAddMany(available)} icon={<ListPlus className="size-4" />}>
+              Add All ({available.length})
+            </Button>
+          </div>
+          <p className="mb-2 text-xs text-ink-soft">Not yet invoiced for this party{from || to ? ' in these dates' : ''}: {available.length}</p>
           {available.length === 0 ? (
-            <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-ink-soft">All LRs of this party are already invoiced.</p>
+            <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-ink-soft">
+              {from || to ? 'No un-invoiced LRs in these dates.' : 'All LRs of this party are already invoiced.'}
+            </p>
           ) : (
             <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line">
               {available.map((c) => (
@@ -106,9 +122,9 @@ export function LrPicker({ customerId, selectedIds, invoiceId, onAdd }: Props) {
                       <Plus className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{c.lrNo}</span>
+                      <span className="block font-medium">{lrLabel(c)}</span>
                       <span className="block truncate text-xs text-ink-soft">
-                        {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {c.vehicleNo}
+                        {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {fmtVehicle(c.vehicleNo)}
                       </span>
                     </span>
                     <span className="shrink-0 tabular">{inr(c.taxableAmount)}</span>

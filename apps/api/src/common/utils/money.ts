@@ -41,6 +41,20 @@ export function computeCharges(input: ChargeInput, gstRate: number): ChargeTotal
   return { taxableAmount, gstAmount, totalAmount: round2(taxableAmount + gstAmount) };
 }
 
+export interface TransporterChargeInput {
+  freight: number;
+  transporterDetention?: number;
+  transporterUnloading?: number;
+  transporterExtraRun?: number;
+}
+
+/** Total owed to the transporter for one LR: freight plus detention, unloading and extra run. */
+export function transporterPayable(input: TransporterChargeInput): number {
+  return round2(
+    input.freight + (input.transporterDetention ?? 0) + (input.transporterUnloading ?? 0) + (input.transporterExtraRun ?? 0),
+  );
+}
+
 /**
  * Amount the customer pays us on an invoice.
  * Under reverse charge (RCM) GST is printed on the invoice but the customer pays it to the

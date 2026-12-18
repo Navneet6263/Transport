@@ -16,7 +16,7 @@ export default function EditConsignmentPage() {
   if (!data) return <PageLoader />;
   return (
     <>
-      <PageHeader title={`Edit LR ${data.lrNo}`} back={{ href: `/consignments/${id}`, label: 'Back to trip' }} />
+      <PageHeader title={`Edit LR ${data.lrNo}`} back={{ href: `/consignments/${id}`, label: 'Back to consignment' }} />
       <ConsignmentForm id={id} initial={consignmentToForm(data)} gstRate={data.gstRate} />
     </>
   );

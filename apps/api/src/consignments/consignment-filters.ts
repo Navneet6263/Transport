@@ -21,7 +21,8 @@ export function buildConsignmentWhere(q: Omit<ConsignmentListQueryDto, 'page' | 
     and.push({
       OR: [
         { lrNo: { contains: s, mode: 'insensitive' } },
-        { vehicleNo: { contains: s.replace(/\s+/g, ''), mode: 'insensitive' } },
+        { extraLrNos: { has: s.replace(/\s+/g, '').toUpperCase() } },
+        { vehicleNo: { contains: s.replace(/[\s/.-]+/g, ''), mode: 'insensitive' } },
         { consignorName: { contains: s, mode: 'insensitive' } },
         { consigneeName: { contains: s, mode: 'insensitive' } },
         { fromLocation: { contains: s, mode: 'insensitive' } },
@@ -34,6 +35,7 @@ export function buildConsignmentWhere(q: Omit<ConsignmentListQueryDto, 'page' | 
   if (q.from) and.push({ consignmentDate: { gte: parseDateOnly(q.from) } });
   if (q.to) and.push({ consignmentDate: { lte: parseDateOnly(q.to) } });
   if (q.podStatus) and.push({ podStatus: q.podStatus });
+  if (q.dealerPodStatus) and.push({ dealerPodStatus: q.dealerPodStatus });
   if (q.advanceStatus) and.push({ advanceStatus: q.advanceStatus });
   if (q.balanceStatus) and.push({ balanceStatus: q.balanceStatus });
   if (q.invoiced === 'yes') and.push({ invoiceId: { not: null } });
@@ -46,6 +48,7 @@ export function buildConsignmentWhere(q: Omit<ConsignmentListQueryDto, 'page' | 
 export const CONSIGNMENT_LIST_SELECT = {
   id: true,
   lrNo: true,
+  extraLrNos: true,
   consignmentDate: true,
   fromLocation: true,
   toLocation: true,
@@ -59,12 +62,17 @@ export const CONSIGNMENT_LIST_SELECT = {
   gstAmount: true,
   totalAmount: true,
   freight: true,
+  transporterDetention: true,
+  transporterUnloading: true,
+  transporterExtraRun: true,
+  transporterPayable: true,
   advance: true,
   advanceStatus: true,
   advancePaidOn: true,
   balanceStatus: true,
   balancePaidOn: true,
   podStatus: true,
+  dealerPodStatus: true,
   customer: { select: { id: true, name: true } },
   transporter: { select: { id: true, name: true, phone: true } },
   invoice: { select: { id: true, invoiceNo: true, status: true } },

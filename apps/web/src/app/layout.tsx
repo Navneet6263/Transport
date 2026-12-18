@@ -7,10 +7,11 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 
 export const metadata: Metadata = {
   title: { default: 'SRL Logistics', template: '%s · SRL Logistics' },
-  description: 'Transport management – trips, invoices, transporter payments and collections.',
+  description: 'Transport management – consignments, invoices, transporter payments and collections.',
   applicationName: 'SRL Logistics',
   appleWebApp: { capable: true, title: 'SRL Logistics', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
+  icons: { icon: [{ url: '/icon-192.png', type: 'image/png' }], apple: '/apple-touch-icon.png' },
 };
 
 export const viewport: Viewport = {

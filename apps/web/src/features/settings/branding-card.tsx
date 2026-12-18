@@ -1,6 +1,6 @@
 'use client';
 
-import { ImagePlus, PenLine, Trash2 } from 'lucide-react';
+import { PenLine, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,9 @@ function AssetSlot({ asset, present, version }: { asset: Asset; present: boolean
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`${fileUrl(`/settings/assets/${asset}`)}?v=${encodeURIComponent(version)}`} alt={label} className="max-h-24 max-w-[80%] object-contain" />
         ) : asset === 'logo' ? (
-          <ImagePlus className="size-6 text-ink-soft" />
+          // Nothing uploaded → invoices use the original SRL Logistics logo bundled with the app.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/brand/srl-logo.png" alt="Built-in SRL Logistics logo" className="max-h-24 max-w-[80%] object-contain" />
         ) : (
           <PenLine className="size-6 text-ink-soft" />
         )}

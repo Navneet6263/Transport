@@ -36,5 +36,5 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Skip API proxy, Next internals and static files.
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|.*\\.(?:png|jpg|svg|webp)$).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:png|jpg|svg|webp)$).*)'],
 };

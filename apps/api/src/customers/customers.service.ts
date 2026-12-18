@@ -47,7 +47,7 @@ export class CustomersService {
   async remove(id: string) {
     const used = await this.prisma.consignment.count({ where: { customerId: id } });
     if (used > 0) {
-      throw new ConflictException('This customer has trips. Mark it inactive instead of deleting.');
+      throw new ConflictException('This customer has consignments. Mark it inactive instead of deleting.');
     }
     await this.get(id);
     await this.prisma.customer.delete({ where: { id } });

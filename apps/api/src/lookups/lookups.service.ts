@@ -46,6 +46,16 @@ export class LookupsService {
     return this.prisma.loadType.create({ data: { name: clean, sortOrder: (max._max.sortOrder ?? 0) + 1 } });
   }
 
+  /** A load type typed on the consignment form (e.g. "Canter") is kept for the dropdown next time. */
+  async rememberLoadType(name: string, tx: Tx = this.prisma) {
+    const clean = normaliseLabel(name);
+    if (!clean) return;
+    const existing = await tx.loadType.findFirst({ where: { name: { equals: clean, mode: 'insensitive' } } });
+    if (existing) return;
+    const max = await tx.loadType.aggregate({ _max: { sortOrder: true } });
+    await tx.loadType.create({ data: { name: clean, sortOrder: (max._max.sortOrder ?? 0) + 1 } });
+  }
+
   async deleteLoadType(id: string) {
     await this.prisma.loadType.delete({ where: { id } });
   }

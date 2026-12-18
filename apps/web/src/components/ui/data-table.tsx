@@ -50,7 +50,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, empty, onRowClick
           <thead>
             <tr className="border-b border-line text-xs text-ink-soft">
               {columns.map((c) => (
-                <th key={c.key} className={cn('whitespace-nowrap px-4 py-3 font-medium first:pl-6 last:pr-6', align(c.align), c.className)}>
+                <th key={c.key} className={cn('whitespace-nowrap px-4 py-3 font-medium capitalize first:pl-6 last:pr-6', align(c.align), c.className)}>
                   {c.header}
                 </th>
               ))}

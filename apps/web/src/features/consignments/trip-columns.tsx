@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/badge';
 import type { Column } from '@/components/ui/data-table';
-import { fmtDate, inr } from '@/lib/format';
+import { fmtDate, fmtVehicle, inr, lrLabel } from '@/lib/format';
 import { INVOICE_STATUS, POD_STATUS } from '@/lib/labels';
 import type { ConsignmentRow } from '@/lib/types';
 
@@ -9,7 +9,7 @@ export const tripColumns: Column<ConsignmentRow>[] = [
   {
     key: 'lr',
     header: 'LR No.',
-    cell: (r) => <span className="font-medium text-ink">{r.lrNo}</span>,
+    cell: (r) => <span className="font-medium text-ink">{lrLabel(r)}</span>,
     hideOnMobile: true,
   },
   { key: 'date', header: 'Date', cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.consignmentDate)}</span> },
@@ -22,7 +22,7 @@ export const tripColumns: Column<ConsignmentRow>[] = [
       </span>
     ),
   },
-  { key: 'vehicle', header: 'Vehicle', cell: (r) => <span className="font-mono text-[13px]">{r.vehicleNo}</span>, hideOnMobile: true },
+  { key: 'vehicle', header: 'Vehicle', cell: (r) => <span className="whitespace-nowrap font-mono text-[13px]">{fmtVehicle(r.vehicleNo)}</span>, hideOnMobile: true },
   { key: 'customer', header: 'Bill to Party', cell: (r) => <span className="line-clamp-1">{r.customer.name}</span> },
   { key: 'amount', header: 'Total', align: 'right', cell: (r) => <span className="tabular">{inr(r.totalAmount)}</span> },
   { key: 'pod', header: 'POD', cell: (r) => <StatusBadge map={POD_STATUS} value={r.podStatus} /> },

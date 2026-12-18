@@ -14,7 +14,7 @@ import { useAction } from '@/lib/queries';
 import type { Settings } from '@/lib/types';
 
 const FIELDS = [
-  'companyName', 'address', 'city', 'state', 'pincode', 'phone', 'email', 'gstin', 'pan',
+  'companyName', 'address', 'city', 'state', 'pincode', 'phone', 'email', 'website', 'tagline', 'gstin', 'pan',
   'bankName', 'bankAccountNo', 'bankIfsc', 'bankBranch',
 ] as const;
 type Values = Pick<Settings, (typeof FIELDS)[number]>;
@@ -59,6 +59,12 @@ export function CompanyForm({ settings }: { settings: Settings }) {
             </Field>
             <Field label="Email">
               <Input type="email" {...register('email')} />
+            </Field>
+            <Field label="Website">
+              <Input placeholder="www.srllogistics.org" {...register('website')} />
+            </Field>
+            <Field label="Tagline" hint="Printed under an uploaded logo. The built-in SRL logo already includes it.">
+              <Input placeholder="Logistical Solution to Move" {...register('tagline')} />
             </Field>
             <Field label="GSTIN">
               <Input className="uppercase" maxLength={15} {...register('gstin')} />

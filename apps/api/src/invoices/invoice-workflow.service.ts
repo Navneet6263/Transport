@@ -63,6 +63,20 @@ export class InvoiceWorkflowService {
     });
   }
 
+  /**
+   * Admin correction: an approved invoice goes back to draft with the same number, so its date,
+   * GST type or LRs can be fixed and it can be approved (signed) again.
+   */
+  async reopen(id: string) {
+    const invoice = await this.find(id);
+    if (invoice.status !== InvoiceStatus.APPROVED) throw new ConflictException('Only approved invoices can be reopened for correction');
+    return this.prisma.invoice.update({
+      where: { id },
+      data: { status: InvoiceStatus.DRAFT, approvedById: null, approvedAt: null },
+      select: { id: true, status: true },
+    });
+  }
+
   async cancel(id: string) {
     const invoice = await this.find(id);
     if (invoice.status === InvoiceStatus.CANCELLED) throw new ConflictException('Invoice is already cancelled');

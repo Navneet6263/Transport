@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { PageLoader } from '@/components/ui/spinner';
 import { InvoiceActions } from '@/features/invoices/invoice-actions';
 import { api } from '@/lib/api';
-import { fmtDate, fmtDateTime, inr, round2 } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtVehicle, inr, lrLabel, round2 } from '@/lib/format';
 import { COLLECTION_STATUS, INVOICE_STATUS, POD_STATUS } from '@/lib/labels';
 import { useAction } from '@/lib/queries';
 import type { InvoiceDetail } from '@/lib/types';
@@ -73,10 +73,10 @@ export default function InvoiceDetailPage() {
                 <li key={c.id} className="flex items-start gap-4 px-5 py-4 sm:px-6">
                   <div className="min-w-0 flex-1">
                     <Link href={`/consignments/${c.id}`} className="font-medium text-brand-600 hover:underline">
-                      LR {c.lrNo}
+                      LR {lrLabel(c)}
                     </Link>
                     <p className="mt-0.5 truncate text-sm text-ink-soft">
-                      {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {c.vehicleNo} · {c.materialType}
+                      {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {fmtVehicle(c.vehicleNo)} · {c.materialType}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <StatusBadge map={POD_STATUS} value={c.podStatus} />
@@ -95,12 +95,15 @@ export default function InvoiceDetailPage() {
 
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Amount" />
+            <CardHeader title="Amount" description={`${inv.reverseCharge ? 'GST: Reverse Charge (RCM)' : `GST ${inv.gstRate}% on bill`} · ${inv.isCash ? 'Cash' : 'Credit'}`} />
             <CardBody>
               <dl className="space-y-2 text-sm">
-                <Line label="Taxable value" value={inr(inv.taxableAmount)} />
-                <Line label={`GST @ ${inv.gstRate}%`} value={inr(inv.gstAmount)} />
-                {inv.reverseCharge && <Line label="Less: GST under RCM" value={`− ${inr(inv.gstAmount)}`} />}
+                <Line label="Taxable Value" value={inr(inv.taxableAmount)} />
+                {inv.reverseCharge ? (
+                  <Line label="GST" value="RCM – paid by customer" />
+                ) : (
+                  <Line label={`GST @ ${inv.gstRate}%`} value={inr(inv.gstAmount)} />
+                )}
                 <div className="flex justify-between border-t border-line pt-2 text-base font-semibold">
                   <dt>Payable</dt>
                   <dd className="tabular">{inr(inv.totalAmount)}</dd>

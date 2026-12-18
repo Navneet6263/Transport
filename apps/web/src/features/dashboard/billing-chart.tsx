@@ -37,7 +37,7 @@ export function BillingChart({ data }: { data?: DashboardData['chart'] }) {
               <div key={m.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
                 <div className="flex h-full w-full items-end justify-center gap-1">
                   <div
-                    title={`${m.label}: billing ${inr(m.billing)} · ${m.trips} trips`}
+                    title={`${m.label}: billing ${inr(m.billing)} · ${m.trips} consignments`}
                     className="w-full max-w-7 rounded-t-md bg-brand-600 transition-all"
                     style={{ height: `${Math.max(2, (m.billing / max) * 100)}%` }}
                   />

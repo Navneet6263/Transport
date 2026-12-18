@@ -22,7 +22,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: Ta
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all',
+              'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-all',
               active ? 'bg-white text-ink shadow-sm' : 'text-ink-soft hover:text-ink',
             )}
           >

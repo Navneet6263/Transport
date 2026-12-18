@@ -23,7 +23,7 @@ export function CardHeader({ title, description, action, icon, className }: Card
       <div className="flex min-w-0 items-start gap-3">
         {icon && <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</div>}
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight text-ink capitalize">{title}</h2>
           {description && <p className="mt-0.5 text-[13px] text-ink-soft">{description}</p>}
         </div>
       </div>
@@ -40,7 +40,7 @@ export function CardBody({ className, children }: { className?: string; children
 export function DataItem({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <dt className="text-xs text-ink-soft">{label}</dt>
+      <dt className="text-xs text-ink-soft capitalize">{label}</dt>
       <dd className="mt-0.5 break-words text-sm font-medium text-ink">{value || '—'}</dd>
     </div>
   );

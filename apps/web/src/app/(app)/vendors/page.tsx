@@ -57,7 +57,7 @@ export default function VendorsPage() {
     { key: 'phone', header: 'Mobile', cell: (p) => (p.phone ? <a href={`tel:${p.phone}`} onClick={(e) => e.stopPropagation()} className="text-brand-600">{p.phone}</a> : '—') },
     { key: 'gstin', header: 'GST No.', cell: (p) => <span className="font-mono text-[13px]">{p.gstin || '—'}</span>, hideOnMobile: true },
     { key: 'city', header: 'City', cell: (p) => [p.city, p.state].filter(Boolean).join(', ') || '—' },
-    { key: 'trips', header: 'Trips', align: 'center', cell: (p) => p._count?.consignments ?? 0, hideOnMobile: true },
+    { key: 'trips', header: 'Consignments', align: 'center', cell: (p) => p._count?.consignments ?? 0, hideOnMobile: true },
     ...(isAdmin
       ? [
           {

@@ -1,6 +1,7 @@
 import { PodStatus, Prisma, Role } from '@prisma/client';
 import { round2, toNum } from '../../common/utils/money';
-import { dateRange, daysSince, iso, periodLabel, total } from '../report-utils';
+import { formatVehicle } from '../../common/utils/vehicle';
+import { dateRange, daysSince, iso, periodLabel, statusLabel, total } from '../report-utils';
 import { ReportDefinition, ReportQueryDto } from '../report.types';
 
 function tripWhere(q: ReportQueryDto): Prisma.ConsignmentWhereInput {
@@ -13,7 +14,7 @@ function tripWhere(q: ReportQueryDto): Prisma.ConsignmentWhereInput {
 
 export const tripRegister: ReportDefinition = {
   key: 'trips',
-  title: 'Trip Register',
+  title: 'Consignment Register',
   description: 'Every LR loaded in the period with billing amounts and invoice status.',
   filters: ['date', 'customer', 'transporter'],
   async run({ prisma, query }) {
@@ -24,11 +25,11 @@ export const tripRegister: ReportDefinition = {
     });
     const rows = lrs.map((c) => ({
       date: iso(c.consignmentDate),
-      lrNo: c.lrNo,
+      lrNo: [c.lrNo, ...c.extraLrNos].join(', '),
       route: `${c.fromLocation} → ${c.toLocation}`,
       material: c.materialType,
       loadType: c.loadType,
-      vehicle: c.vehicleNo,
+      vehicle: formatVehicle(c.vehicleNo),
       customer: c.customer.name,
       transporter: c.transporter.name,
       taxable: toNum(c.taxableAmount),
@@ -54,7 +55,7 @@ export const tripRegister: ReportDefinition = {
       ],
       rows,
       summary: [
-        { label: 'Trips', value: rows.length, type: 'number' },
+        { label: 'Consignments', value: rows.length, type: 'number' },
         { label: 'Billing (taxable)', value: total(rows, (r) => r.taxable), type: 'money' },
         { label: 'Not invoiced', value: rows.filter((r) => r.invoice === 'Not invoiced').length, type: 'number', tone: 'warn' },
       ],
@@ -65,7 +66,7 @@ export const tripRegister: ReportDefinition = {
 export const podPending: ReportDefinition = {
   key: 'pod-pending',
   title: 'POD Pending',
-  description: 'LRs whose Proof of Delivery has not been received yet, oldest first.',
+  description: 'LRs whose original POD from the transporter has not been received yet, oldest first.',
   filters: ['date', 'customer', 'transporter'],
   async run({ prisma, query }) {
     const lrs = await prisma.consignment.findMany({
@@ -77,10 +78,11 @@ export const podPending: ReportDefinition = {
       date: iso(c.consignmentDate),
       lrNo: c.lrNo,
       route: `${c.fromLocation} → ${c.toLocation}`,
-      vehicle: c.vehicleNo,
+      vehicle: formatVehicle(c.vehicleNo),
       transporter: c.transporter.name,
       phone: c.transporter.phone,
       customer: c.customer.name,
+      dealerPod: statusLabel(c.dealerPodStatus),
       days: daysSince(c.consignmentDate),
     }));
     return {
@@ -93,6 +95,7 @@ export const podPending: ReportDefinition = {
         { key: 'transporter', header: 'Transporter', type: 'text', width: 22 },
         { key: 'phone', header: 'Phone', type: 'text', width: 13 },
         { key: 'customer', header: 'Bill to Party', type: 'text', width: 24 },
+        { key: 'dealerPod', header: 'Dealer POD', type: 'text', width: 13 },
         { key: 'days', header: 'Days Pending', type: 'number' },
       ],
       rows,
@@ -107,7 +110,7 @@ export const podPending: ReportDefinition = {
 export const profitReport: ReportDefinition = {
   key: 'profit',
   title: 'Profit & Margin',
-  description: 'Billing vs. freight paid to transporters, per LR. Visible to admins only.',
+  description: 'Billing vs. amount paid to transporters (freight + extra charges), per LR. Visible to admins only.',
   filters: ['date', 'customer', 'transporter'],
   roles: [Role.ADMIN],
   async run({ prisma, query }) {
@@ -118,7 +121,7 @@ export const profitReport: ReportDefinition = {
     });
     const rows = lrs.map((c) => {
       const billed = toNum(c.taxableAmount);
-      const freight = toNum(c.freight);
+      const freight = toNum(c.transporterPayable);
       const margin = round2(billed - freight);
       return {
         date: iso(c.consignmentDate),
@@ -141,14 +144,14 @@ export const profitReport: ReportDefinition = {
         { key: 'customer', header: 'Bill to Party', type: 'text', width: 24 },
         { key: 'transporter', header: 'Transporter', type: 'text', width: 22 },
         { key: 'billed', header: 'Billed (taxable)', type: 'money', total: true },
-        { key: 'freight', header: 'Freight Paid', type: 'money', total: true },
+        { key: 'freight', header: 'Paid to Transporter', type: 'money', total: true },
         { key: 'margin', header: 'Margin', type: 'money', total: true },
         { key: 'marginPct', header: 'Margin %', type: 'percent' },
       ],
       rows,
       summary: [
         { label: 'Billed', value: billed, type: 'money' },
-        { label: 'Freight', value: total(rows, (r) => r.freight), type: 'money' },
+        { label: 'Paid to transporters', value: total(rows, (r) => r.freight), type: 'money' },
         { label: 'Margin', value: margin, type: 'money', tone: margin >= 0 ? 'good' : 'bad' },
         { label: 'Margin %', value: billed ? round2((margin / billed) * 100) : 0, type: 'percent' },
       ],

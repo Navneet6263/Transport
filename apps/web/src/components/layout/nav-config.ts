@@ -23,7 +23,7 @@ export interface NavItem {
 // Labels follow the client's own workflow document.
 export const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', short: 'Home', icon: LayoutGrid, primary: true },
-  { href: '/consignments', label: 'Daily Vehicle Loaded', short: 'Trips', icon: ClipboardList, primary: true },
+  { href: '/consignments', label: 'Daily Vehicle Loaded', short: 'Consignment', icon: ClipboardList, primary: true },
   { href: '/invoices', label: 'Generate Invoice', short: 'Invoices', icon: FileText, primary: true },
   { href: '/transporter-details', label: 'Transporter Wise Details', short: 'Transporters', icon: Truck },
   { href: '/vendors', label: 'Create Vendor', short: 'Vendors', icon: Users },

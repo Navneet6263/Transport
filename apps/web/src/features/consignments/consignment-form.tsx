@@ -36,7 +36,8 @@ export function ConsignmentForm({ initial, id, gstRate }: Props) {
     {
       success: (c) => (id ? `LR ${c.lrNo} updated` : `LR ${c.lrNo} saved`),
       invalidate: [['consignments'], ['consignment'], ['dashboard'], ['materials'], ['invoices'], ['invoice'], ['report']],
-      onSuccess: (c) => router.push(`/consignments/${c.id}`),
+      // New consignment → back to the Daily Vehicle Loaded list (client request); edits → the consignment.
+      onSuccess: (c) => router.push(id ? `/consignments/${c.id}` : '/consignments'),
     },
   );
 
@@ -64,7 +65,7 @@ export function ConsignmentForm({ initial, id, gstRate }: Props) {
             Cancel
           </Button>
           <Button type="submit" loading={save.isPending} className="min-w-32">
-            {id ? 'Save changes' : 'Save trip'}
+            {id ? 'Save Changes' : 'Save Consignment'}
           </Button>
         </div>
       </div>

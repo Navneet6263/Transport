@@ -59,10 +59,10 @@ export const customerOutstanding: ReportDefinition = {
   key: 'customer-outstanding',
   title: 'Outstanding – Customer Wise',
   description: 'Total due per customer, split into ageing buckets (0-30, 31-60, 61-90, 90+ days).',
-  filters: ['customer'],
+  filters: ['date', 'customer'],
   async run({ prisma, query }) {
     const invoices = await prisma.invoice.findMany({
-      where: { ...OPEN, customerId: query.customerId || undefined },
+      where: { ...OPEN, invoiceDate: dateRange(query), customerId: query.customerId || undefined },
       include: { customer: true },
     });
     type Row = { customer: string; phone: string; invoices: number; b0: number; b30: number; b60: number; b90: number; total: number };
@@ -81,7 +81,7 @@ export const customerOutstanding: ReportDefinition = {
     }
     const rows = [...map.values()].sort((a, b) => b.total - a.total);
     return {
-      subtitle: 'As on today',
+      subtitle: query.from || query.to ? `Invoices dated ${periodLabel(query).toLowerCase()} · as on today` : 'As on today',
       columns: [
         { key: 'customer', header: 'Customer', type: 'text', width: 28 },
         { key: 'phone', header: 'Phone', type: 'text', width: 13 },
@@ -97,6 +97,52 @@ export const customerOutstanding: ReportDefinition = {
         { label: 'Customers with dues', value: rows.length, type: 'number' },
         { label: 'Total outstanding', value: total(rows, (r) => r.total), type: 'money', tone: 'bad' },
         { label: '90+ days', value: total(rows, (r) => r.b90), type: 'money', tone: 'bad' },
+      ],
+    };
+  },
+};
+
+export const outstandingDaily: ReportDefinition = {
+  key: 'outstanding-daily',
+  title: 'Outstanding – Day Wise',
+  description: 'Dues grouped by invoice date: how much billed on each day is still to be collected.',
+  filters: ['date', 'customer'],
+  async run({ prisma, query }) {
+    const invoices = await prisma.invoice.findMany({
+      where: { ...OPEN, invoiceDate: dateRange(query), customerId: query.customerId || undefined },
+      include: { customer: { select: { name: true } } },
+      orderBy: { invoiceDate: 'asc' },
+    });
+    type Row = { date: string | null; invoices: number; customers: Set<string>; amount: number; received: number; balance: number; days: number };
+    const map = new Map<string, Row>();
+    for (const i of invoices) {
+      const key = iso(i.invoiceDate)!;
+      const row = map.get(key) ?? { date: key, invoices: 0, customers: new Set(), amount: 0, received: 0, balance: 0, days: daysSince(i.invoiceDate) };
+      row.invoices += 1;
+      row.customers.add(i.customer.name);
+      row.amount = round2(row.amount + toNum(i.totalAmount));
+      row.received = round2(row.received + toNum(i.amountReceived));
+      row.balance = round2(row.amount - row.received);
+      map.set(key, row);
+    }
+    const rows = [...map.values()].map(({ customers, ...r }) => ({ ...r, customers: [...customers].join(', ') }));
+    const overdue = total(rows.filter((r) => r.days > 30), (r) => r.balance);
+    return {
+      subtitle: periodLabel(query),
+      columns: [
+        { key: 'date', header: 'Invoice Date', type: 'date', width: 12 },
+        { key: 'invoices', header: 'Invoices', type: 'number', total: true },
+        { key: 'customers', header: 'Customers', type: 'text', width: 34 },
+        { key: 'amount', header: 'Invoice Amount', type: 'money', total: true },
+        { key: 'received', header: 'Received', type: 'money', total: true },
+        { key: 'balance', header: 'Balance', type: 'money', total: true },
+        { key: 'days', header: 'Days', type: 'number' },
+      ],
+      rows,
+      summary: [
+        { label: 'Days with dues', value: rows.length, type: 'number' },
+        { label: 'Total outstanding', value: total(rows, (r) => r.balance), type: 'money', tone: 'bad' },
+        { label: 'Over 30 days', value: overdue, type: 'money', tone: overdue ? 'bad' : 'good' },
       ],
     };
   },
@@ -153,6 +199,8 @@ export const gstRegister: ReportDefinition = {
   title: 'GST Sales Register',
   description: 'Approved invoices with CGST / SGST / IGST split – ready for GST filing.',
   filters: ['date', 'customer'],
+  // Client: not needed for now. Still reachable at /reports/gst-register for the CA.
+  hidden: true,
   async run({ prisma, query }) {
     const [settings, invoices] = await Promise.all([
       prisma.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } }),

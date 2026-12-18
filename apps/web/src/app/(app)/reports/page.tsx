@@ -9,9 +9,9 @@ import { api } from '@/lib/api';
 import type { ReportMeta } from '@/lib/types';
 
 const GROUPS: Array<{ title: string; icon: React.ReactNode; keys: string[] }> = [
-  { title: 'Trips', icon: <BarChart3 className="size-4" />, keys: ['trips', 'pod-pending', 'profit'] },
+  { title: 'Consignments', icon: <BarChart3 className="size-4" />, keys: ['trips', 'pod-pending', 'profit'] },
   { title: 'Transporters', icon: <Truck className="size-4" />, keys: ['transporter-payments', 'transporter-summary'] },
-  { title: 'Customers & collections', icon: <Wallet className="size-4" />, keys: ['outstanding', 'customer-outstanding', 'collections'] },
+  { title: 'Customers & Collections', icon: <Wallet className="size-4" />, keys: ['customer-outstanding', 'outstanding-daily', 'outstanding', 'collections'] },
   { title: 'GST', icon: <Receipt className="size-4" />, keys: ['gst-register'] },
 ];
 

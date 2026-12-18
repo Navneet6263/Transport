@@ -6,7 +6,7 @@ import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
-const LOAD_TYPES = ['Trailer', 'Taurus', '20 Feet', '22 Feet'];
+const LOAD_TYPES = ['Trailer', 'Taurus', '20 Feet', '22 Feet', 'Canter'];
 
 async function main() {
   await prisma.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });

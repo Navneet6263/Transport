@@ -14,6 +14,7 @@ import { SearchInput } from '@/components/ui/search-input';
 import { tripColumns } from '@/features/consignments/trip-columns';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { fmtVehicle, lrLabel } from '@/lib/format';
 import { useCustomers, useTransporters } from '@/lib/queries';
 import type { ConsignmentRow, Paginated } from '@/lib/types';
 
@@ -55,7 +56,7 @@ function TripsList() {
         description="Every vehicle loaded, with its LR, charges and transporter."
         actions={
           <LinkButton href="/consignments/new" icon={<Plus className="size-4" />}>
-            Add trip
+            Add Consignment
           </LinkButton>
         }
       />
@@ -123,14 +124,14 @@ function TripsList() {
             loading={isLoading}
             rowKey={(r) => r.id}
             onRowClick={(r) => router.push(`/consignments/${r.id}`)}
-            mobileTitle={(r) => r.lrNo}
-            mobileAside={(r) => <span className="font-mono text-xs text-ink-soft">{r.vehicleNo}</span>}
+            mobileTitle={(r) => lrLabel(r)}
+            mobileAside={(r) => <span className="font-mono text-xs text-ink-soft">{fmtVehicle(r.vehicleNo)}</span>}
             empty={
               <EmptyState
                 icon={<ClipboardList className="size-5" />}
-                title={filters.search || activeCount ? 'No trips match' : 'No trips yet'}
+                title={filters.search || activeCount ? 'No consignments match' : 'No consignments yet'}
                 description={filters.search || activeCount ? 'Try a different search or clear filters.' : 'Add the first vehicle loaded.'}
-                action={!filters.search && !activeCount ? <LinkButton href="/consignments/new">Add trip</LinkButton> : undefined}
+                action={!filters.search && !activeCount ? <LinkButton href="/consignments/new">Add Consignment</LinkButton> : undefined}
               />
             }
           />

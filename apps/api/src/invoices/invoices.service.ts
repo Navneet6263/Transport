@@ -62,7 +62,7 @@ export class InvoicesService {
     const fy = financialYear(invoiceDate);
 
     const id = await this.prisma.$transaction(async (tx) => {
-      const invoiceNo = await nextInvoiceNumber(tx, settings.invoicePrefix, fy);
+      const invoiceNo = await nextInvoiceNumber(tx, settings, fy);
       const invoice = await tx.invoice.create({
         data: {
           invoiceNo,
@@ -70,7 +70,8 @@ export class InvoicesService {
           financialYear: fy,
           customerId,
           gstRate: settings.gstRate,
-          reverseCharge: settings.gstReverseCharge,
+          reverseCharge: dto.reverseCharge ?? settings.gstReverseCharge,
+          isCash: dto.isCash ?? false,
           taxableAmount: 0,
           gstAmount: 0,
           totalAmount: 0,
@@ -117,7 +118,14 @@ export class InvoicesService {
         data: { invoiceId: id },
       });
       if (linked.count !== ids.length) throw new ConflictException('Some LRs were just added to another invoice');
-      await tx.invoice.update({ where: { id }, data: { invoiceDate } });
+      await tx.invoice.update({
+        where: { id },
+        data: {
+          invoiceDate,
+          reverseCharge: dto.reverseCharge ?? invoice.reverseCharge,
+          isCash: dto.isCash ?? invoice.isCash,
+        },
+      });
       await recalculateInvoice(tx, id);
     });
     return this.get(id);

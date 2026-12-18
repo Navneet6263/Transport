@@ -9,7 +9,7 @@ import { DataItem } from '@/components/ui/card';
 import { DocumentsPanel } from '@/features/consignments/documents-panel';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { fmtDate, inr } from '@/lib/format';
+import { fmtDate, fmtVehicle, inr, lrLabel } from '@/lib/format';
 import { POD_STATUS } from '@/lib/labels';
 import type { Consignment } from '@/lib/types';
 
@@ -26,11 +26,11 @@ export function SelectedLrCard({ id, index, onRemove }: { id: string; index: num
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold">{index + 1}</span>
         <button type="button" onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left" aria-expanded={open}>
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">LR {c.lrNo}</span>
+            <span className="font-semibold">LR {lrLabel(c)}</span>
             <StatusBadge map={POD_STATUS} value={c.podStatus} />
           </span>
           <span className="mt-0.5 block truncate text-sm text-ink-soft">
-            {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {c.vehicleNo}
+            {fmtDate(c.consignmentDate)} · {c.fromLocation} → {c.toLocation} · {fmtVehicle(c.vehicleNo)}
           </span>
           <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-600">
             {open ? 'Hide details' : 'Details & documents'}

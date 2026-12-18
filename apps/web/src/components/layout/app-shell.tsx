@@ -7,7 +7,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { isActive, NAV } from './nav-config';
 import { MoreSheet } from './more-sheet';
-import { UserMenu } from './user-menu';
+import { SignOutButton, UserMenu } from './user-menu';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -18,13 +18,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh lg:pl-64 print:pl-0">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 print:hidden flex-col border-r border-line bg-white/80 backdrop-blur-xl lg:flex">
-        <Link href="/dashboard" className="flex items-center gap-3 px-6 pb-6 pt-7">
+        <Link href="/dashboard" className="block px-6 pb-6 pt-7" aria-label="SRL Logistics – Dashboard">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="size-9 rounded-xl" />
-          <div>
-            <p className="text-[15px] font-semibold leading-tight tracking-tight">SRL Logistics</p>
-            <p className="text-xs text-ink-soft">Transport Management</p>
-          </div>
+          <img src="/brand/srl-logo-wordmark.png" alt="SRL Logistics" className="h-14 w-auto" />
+          <p className="mt-2 text-xs text-ink-soft">Transport Management</p>
         </Link>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
           {NAV.map(({ href, label, icon: Icon }) => {
@@ -45,22 +42,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="border-t border-line p-3">
-          <UserMenu />
-        </div>
       </aside>
 
-      {/* Phone / tablet top bar */}
-      <header className="sticky top-0 z-30 flex h-14 print:hidden items-center justify-between border-b border-line bg-canvas/80 px-4 backdrop-blur-xl lg:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
+      {/* Top bar – account and Sign Out always at the top-right corner (client request). */}
+      <header className="sticky top-0 z-30 flex h-14 print:hidden items-center justify-between gap-3 border-b border-line bg-canvas/80 px-4 backdrop-blur-xl sm:px-6 lg:px-10">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
-          <span className="text-[15px] font-semibold tracking-tight">{current?.label ?? 'SRL Logistics'}</span>
+          <img src="/brand/srl-mark.png" alt="" className="h-6 w-auto shrink-0 lg:hidden" />
+          <span className="truncate text-[15px] font-semibold tracking-tight lg:text-sm lg:font-medium lg:text-ink-soft">
+            {current?.label ?? 'SRL Logistics'}
+          </span>
         </Link>
-        <UserMenu compact />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <UserMenu />
+          <SignOutButton />
+        </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>
 
       {/* Phone bottom tab bar */}
       <nav
@@ -74,10 +73,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={href}
                 href={href}
-                className={cn('flex flex-col items-center gap-1 py-2 text-[11px] font-medium', active ? 'text-brand-600' : 'text-ink-soft')}
+                className={cn('flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-[11px] font-medium', active ? 'text-brand-600' : 'text-ink-soft')}
               >
                 <Icon className="size-5.5" strokeWidth={active ? 2.2 : 1.8} />
-                {short}
+                <span className="max-w-full truncate">{short}</span>
               </Link>
             );
           })}

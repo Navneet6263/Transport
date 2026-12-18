@@ -16,41 +16,40 @@ import { StatCard } from '@/components/ui/stat-card';
 import { TransporterPaymentDialog } from '@/features/transporter-details/transporter-payment-dialog';
 import { api, fileUrl } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { fmtDate, inr, inrCompact, round2 } from '@/lib/format';
-import { PAYMENT_STATUS, POD_STATUS } from '@/lib/labels';
+import { fmtDate, fmtVehicle, inr, inrCompact, lrLabel, round2 } from '@/lib/format';
+import { DEALER_POD_STATUS, PAYMENT_STATUS, POD_STATUS } from '@/lib/labels';
 import { useTransporters } from '@/lib/queries';
 import type { ConsignmentRow, Paginated, ReportResult } from '@/lib/types';
 
+/** Paid date when paid, otherwise an "Unpaid" badge – replaces the separate status columns. */
+function PaidDate({ status, date }: { status: ConsignmentRow['advanceStatus']; date: string | null }) {
+  return status === 'PAID' ? <span className="whitespace-nowrap">{fmtDate(date)}</span> : <StatusBadge map={PAYMENT_STATUS} value={status} />;
+}
+
+// Column order follows the client's Transporter sheet.
 const columns: Column<ConsignmentRow>[] = [
-  { key: 'lr', header: 'LR No.', cell: (r) => <span className="font-medium">{r.lrNo}</span>, hideOnMobile: true },
+  { key: 'lr', header: 'LR No.', cell: (r) => <span className="font-medium">{lrLabel(r)}</span>, hideOnMobile: true },
   { key: 'date', header: 'Date', cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.consignmentDate)}</span> },
   { key: 'transporter', header: 'Transporter', cell: (r) => <span className="line-clamp-1">{r.transporter.name}</span> },
   { key: 'route', header: 'Route', cell: (r) => <span className="whitespace-nowrap">{r.fromLocation} → {r.toLocation}</span>, hideOnMobile: true },
-  { key: 'dest', header: 'Actual destination', cell: (r) => r.actualDestination || '—', hideOnMobile: true },
-  { key: 'freight', header: 'Freight', align: 'right', cell: (r) => <span className="tabular">{inr(r.freight)}</span> },
-  { key: 'advance', header: 'Advance', align: 'right', cell: (r) => <span className="tabular">{inr(r.advance)}</span>, hideOnMobile: true },
+  { key: 'dest', header: 'Actual Destination', cell: (r) => r.actualDestination || '—', hideOnMobile: true },
   {
-    key: 'advStatus',
-    header: 'Advance',
+    key: 'freight',
+    header: 'Freight',
+    align: 'right',
     cell: (r) => (
-      <span className="flex flex-col gap-0.5">
-        <StatusBadge map={PAYMENT_STATUS} value={r.advanceStatus} />
-        {r.advancePaidOn && <span className="text-[11px] text-ink-soft">{fmtDate(r.advancePaidOn)}</span>}
+      <span className="flex flex-col items-end tabular">
+        {inr(r.transporterPayable)}
+        {r.transporterPayable !== r.freight && <span className="text-[11px] text-ink-soft">incl. extras</span>}
       </span>
     ),
   },
-  { key: 'balance', header: 'Balance', align: 'right', cell: (r) => <span className="tabular">{inr(round2(r.freight - r.advance))}</span> },
-  {
-    key: 'balStatus',
-    header: 'Balance',
-    cell: (r) => (
-      <span className="flex flex-col gap-0.5">
-        <StatusBadge map={PAYMENT_STATUS} value={r.balanceStatus} />
-        {r.balancePaidOn && <span className="text-[11px] text-ink-soft">{fmtDate(r.balancePaidOn)}</span>}
-      </span>
-    ),
-  },
-  { key: 'pod', header: 'POD', cell: (r) => <StatusBadge map={POD_STATUS} value={r.podStatus} /> },
+  { key: 'advance', header: 'Advance', align: 'right', cell: (r) => <span className="tabular">{inr(r.advance)}</span> },
+  { key: 'advPaid', header: 'Advance Payment Paid Date', cell: (r) => <PaidDate status={r.advanceStatus} date={r.advancePaidOn} /> },
+  { key: 'balance', header: 'Balance', align: 'right', cell: (r) => <span className="tabular">{inr(round2(r.transporterPayable - r.advance))}</span> },
+  { key: 'balPaid', header: 'Balance Payment Paid Date', cell: (r) => <PaidDate status={r.balanceStatus} date={r.balancePaidOn} /> },
+  { key: 'pod', header: 'Original POD', cell: (r) => <StatusBadge map={POD_STATUS} value={r.podStatus} /> },
+  { key: 'dealerPod', header: 'Dealer POD', cell: (r) => <StatusBadge map={DEALER_POD_STATUS} value={r.dealerPodStatus} /> },
 ];
 
 function TransporterDetails() {
@@ -90,7 +89,7 @@ function TransporterDetails() {
     <>
       <PageHeader
         title="Transporter Wise Details"
-        description="Freight, advance and balance for every trip. Tap a row to update a payment."
+        description="Freight, advance and balance for every consignment. Tap a row to update a payment or POD."
         actions={
           <LinkButton href={xlsx({})} download variant="secondary" icon={<Download className="size-4" />}>
             Export Excel
@@ -99,10 +98,10 @@ function TransporterDetails() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Trips" value={sv('Trips')} />
-        <StatCard label="Total freight" value={inrCompact(sv('Total freight'))} />
-        <StatCard label="Advance due" value={inrCompact(sv('Advance due'))} tone={sv('Advance due') ? 'warn' : 'good'} />
-        <StatCard label="Balance due" value={inrCompact(sv('Balance due'))} tone={sv('Balance due') ? 'bad' : 'good'} />
+        <StatCard label="Consignments" value={sv('Consignments')} />
+        <StatCard label="Total Payable" value={inrCompact(sv('Total payable'))} />
+        <StatCard label="Advance Due" value={inrCompact(sv('Advance due'))} tone={sv('Advance due') ? 'warn' : 'good'} />
+        <StatCard label="Balance Due" value={inrCompact(sv('Balance due'))} tone={sv('Balance due') ? 'bad' : 'good'} />
       </div>
 
       <Card>
@@ -130,8 +129,8 @@ function TransporterDetails() {
           </Select>
           <Select aria-label="POD status" value={f.podStatus} onChange={(e) => set({ podStatus: e.target.value })}>
             <option value="">POD: any</option>
-            <option value="NOT_RECEIVED">POD not received</option>
-            <option value="RECEIVED">POD received</option>
+            <option value="NOT_RECEIVED">Original POD not received</option>
+            <option value="RECEIVED">Original POD received</option>
           </Select>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-soft">Reports:</span>
@@ -147,9 +146,9 @@ function TransporterDetails() {
             loading={isLoading}
             rowKey={(r) => r.id}
             onRowClick={setEditing}
-            mobileTitle={(r) => `LR ${r.lrNo}`}
-            mobileAside={(r) => <span className="font-mono text-xs text-ink-soft">{r.vehicleNo}</span>}
-            empty={<EmptyState icon={<Truck className="size-5" />} title="No trips match these filters" />}
+            mobileTitle={(r) => `LR ${lrLabel(r)}`}
+            mobileAside={(r) => <span className="font-mono text-xs text-ink-soft">{fmtVehicle(r.vehicleNo)}</span>}
+            empty={<EmptyState icon={<Truck className="size-5" />} title="No consignments match these filters" />}
           />
         </div>
         {data && <Pagination page={page} pageSize={data.pageSize} total={data.total} onChange={setPage} />}

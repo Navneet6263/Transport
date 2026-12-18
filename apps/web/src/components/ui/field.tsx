@@ -14,7 +14,7 @@ interface FieldProps {
 export function Field({ label, htmlFor, error, hint, required, className, children }: FieldProps) {
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
+      <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink capitalize">
         {label}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>

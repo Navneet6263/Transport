@@ -35,7 +35,7 @@ export function LookupsCard() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
-        <CardHeader title="Type of load" description="Options in the trip form dropdown." />
+        <CardHeader title="Type of load" description="Options in the consignment form dropdown. New ones typed on the form are added here too." />
         <CardBody className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {loadTypes?.map((l) => (
@@ -66,7 +66,7 @@ export function LookupsCard() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-ink-soft">No materials yet – they appear here as trips are added.</p>
+            <p className="text-sm text-ink-soft">No materials yet – they appear here as consignments are added.</p>
           )}
         </CardBody>
       </Card>

@@ -1,5 +1,16 @@
 import { CollectionStatus, InvoiceStatus } from '@prisma/client';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 
 export class InvoiceDto {
@@ -11,6 +22,12 @@ export class InvoiceDto {
   @ArrayMaxSize(100)
   @IsString({ each: true })
   consignmentIds: string[];
+
+  /** true = RCM (customer pays GST to the government), false = GST added to the bill. Defaults to the setting. */
+  @IsOptional() @IsBoolean() reverseCharge?: boolean;
+
+  /** Ticks "Cash" instead of "Credit" on the printed invoice. */
+  @IsOptional() @IsBoolean() isCash?: boolean;
 }
 
 export class RejectInvoiceDto {

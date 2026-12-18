@@ -1,5 +1,17 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -55,15 +67,27 @@ export class PartyBaseDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
-export class TransporterDto extends PartyBaseDto {
-  @IsOptional() @Transform(trim) @IsString() @MaxLength(80) ownerName?: string;
-  @IsOptional() @Transform(trim) @IsString() @MaxLength(30) bankAccountNo?: string;
+export class BankAccountDto {
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(80) bankName?: string;
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(80) accountName?: string;
+  @Transform(trim) @IsString() @MinLength(4, { message: 'Enter the account number' }) @MaxLength(30) accountNo: string;
 
   @IsOptional()
   @Transform(upper)
-  @ValidateIf((o: TransporterDto) => !!o.bankIfsc)
+  @ValidateIf((o: BankAccountDto) => !!o.ifsc)
   @Matches(IFSC, { message: 'IFSC format is invalid' })
-  bankIfsc?: string;
+  ifsc?: string;
+}
+
+export class TransporterDto extends PartyBaseDto {
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(80) ownerName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'Up to 10 bank accounts are allowed' })
+  @ValidateNested({ each: true })
+  @Type(() => BankAccountDto)
+  bankAccounts?: BankAccountDto[];
 }
 
 export class CustomerDto extends PartyBaseDto {

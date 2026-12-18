@@ -4,7 +4,7 @@ export type Tone = 'neutral' | 'blue' | 'green' | 'amber' | 'red';
 
 export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; tone: Tone }> = {
   DRAFT: { label: 'Draft', tone: 'neutral' },
-  PENDING_APPROVAL: { label: 'Awaiting approval', tone: 'amber' },
+  PENDING_APPROVAL: { label: 'Awaiting Approval', tone: 'amber' },
   APPROVED: { label: 'Approved', tone: 'green' },
   REJECTED: { label: 'Rejected', tone: 'red' },
   CANCELLED: { label: 'Cancelled', tone: 'neutral' },
@@ -12,7 +12,7 @@ export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; tone: Tone }
 
 export const COLLECTION_STATUS: Record<CollectionStatus, { label: string; tone: Tone }> = {
   UNPAID: { label: 'Unpaid', tone: 'red' },
-  PARTIAL: { label: 'Part paid', tone: 'amber' },
+  PARTIAL: { label: 'Part Paid', tone: 'amber' },
   PAID: { label: 'Paid', tone: 'green' },
 };
 
@@ -21,14 +21,21 @@ export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }
   PAID: { label: 'Paid', tone: 'green' },
 };
 
+/** Original POD from the transporter. */
 export const POD_STATUS: Record<PodStatus, { label: string; tone: Tone }> = {
-  NOT_RECEIVED: { label: 'POD pending', tone: 'amber' },
-  RECEIVED: { label: 'POD received', tone: 'green' },
+  NOT_RECEIVED: { label: 'POD Pending', tone: 'amber' },
+  RECEIVED: { label: 'POD Received', tone: 'green' },
+};
+
+/** POD copy from the dealer / consignee. */
+export const DEALER_POD_STATUS: Record<PodStatus, { label: string; tone: Tone }> = {
+  NOT_RECEIVED: { label: 'Dealer POD Pending', tone: 'amber' },
+  RECEIVED: { label: 'Dealer POD Received', tone: 'green' },
 };
 
 export const DOCUMENT_TYPES: Record<DocumentType, string> = {
   POD: 'POD (Proof of Delivery)',
-  MAIL_COPY: 'Mail copy',
-  LOADING_SLIP: 'Loading / Unloading slip',
-  OTHER: 'Other document',
+  MAIL_COPY: 'Mail Copy',
+  LOADING_SLIP: 'Loading / Unloading Slip',
+  OTHER: 'Other Document',
 };

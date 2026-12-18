@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { toInputDate, todayISO } from '@/lib/format';
+import { fmtVehicle, normaliseVehicle, toInputDate, todayISO } from '@/lib/format';
 import type { Consignment } from '@/lib/types';
 
 const money = z.number({ error: 'Enter an amount' }).min(0, 'Cannot be negative');
@@ -9,6 +9,7 @@ const remark = z.string().max(200).optional();
 export const consignmentSchema = z
   .object({
     lrNo: z.string().trim().min(1, 'LR No. is required').max(30),
+    extraLrNos: z.array(z.string()).max(5, 'Up to 5 extra LR numbers'),
     consignmentDate: z.string().min(1, 'Choose a date'),
     fromLocation: z.string().trim().min(2, 'Enter origin'),
     toLocation: z.string().trim().min(2, 'Enter destination'),
@@ -19,6 +20,8 @@ export const consignmentSchema = z
     consignorName: z.string().trim().min(2, 'Enter consignor name'),
     consigneeName: z.string().trim().min(2, 'Enter consignee name'),
     consignorInvoiceNos: z.array(z.string()).max(10, 'Up to 10 invoice numbers'),
+    internalNo: z.string().trim().max(40).optional(),
+    invoiceNote: z.string().max(300, 'Keep it under 300 characters').optional(),
     srlRate: money,
     srlRateRemark: remark,
     extraCharges: optionalMoney,
@@ -34,12 +37,29 @@ export const consignmentSchema = z
     vehicleNo: z
       .string()
       .trim()
-      .transform((v) => v.replace(/\s+/g, '').toUpperCase())
-      .pipe(z.string().regex(/^[A-Z0-9]{6,12}$/, 'Enter a valid vehicle number, e.g. UP32AB1234')),
+      .transform(normaliseVehicle)
+      .pipe(z.string().regex(/^[A-Z0-9]{6,12}$/, 'Enter a valid vehicle number, e.g. DD/03/U/9493')),
     freight: money,
+    transporterDetention: optionalMoney,
+    transporterUnloading: optionalMoney,
+    transporterExtraRun: optionalMoney,
     advance: optionalMoney,
   })
-  .refine((v) => (v.advance ?? 0) <= v.freight, { path: ['advance'], message: 'Advance cannot be more than freight' });
+  .refine((v) => (v.advance ?? 0) <= transporterTotal(v), {
+    path: ['advance'],
+    message: 'Advance cannot be more than the total payable to the transporter',
+  });
+
+/** Freight + detention + unloading + extra run – what we owe the transporter. */
+export function transporterTotal(v: {
+  freight?: number;
+  transporterDetention?: number;
+  transporterUnloading?: number;
+  transporterExtraRun?: number;
+}): number {
+  const n = (x?: number) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  return Math.round((n(v.freight) + n(v.transporterDetention) + n(v.transporterUnloading) + n(v.transporterExtraRun)) * 100) / 100;
+}
 
 export type ConsignmentInput = z.input<typeof consignmentSchema>;
 export type ConsignmentValues = z.output<typeof consignmentSchema>;
@@ -50,6 +70,7 @@ export const asNumber = { setValueAs: (v: unknown) => (v === '' || v === null ||
 export function emptyConsignment(): ConsignmentInput {
   return {
     lrNo: '',
+    extraLrNos: [],
     consignmentDate: todayISO(),
     fromLocation: '',
     toLocation: '',
@@ -60,6 +81,8 @@ export function emptyConsignment(): ConsignmentInput {
     consignorName: '',
     consigneeName: '',
     consignorInvoiceNos: [],
+    internalNo: '',
+    invoiceNote: '',
     srlRate: undefined as unknown as number,
     customerId: '',
     transporterId: '',
@@ -71,6 +94,7 @@ export function emptyConsignment(): ConsignmentInput {
 export function consignmentToForm(c: Consignment): ConsignmentInput {
   return {
     lrNo: c.lrNo,
+    extraLrNos: c.extraLrNos,
     consignmentDate: toInputDate(c.consignmentDate),
     fromLocation: c.fromLocation,
     toLocation: c.toLocation,
@@ -81,6 +105,8 @@ export function consignmentToForm(c: Consignment): ConsignmentInput {
     consignorName: c.consignorName,
     consigneeName: c.consigneeName,
     consignorInvoiceNos: c.consignorInvoiceNos,
+    internalNo: c.internalNo,
+    invoiceNote: c.invoiceNote,
     srlRate: c.srlRate,
     srlRateRemark: c.srlRateRemark,
     extraCharges: c.extraCharges || undefined,
@@ -93,8 +119,11 @@ export function consignmentToForm(c: Consignment): ConsignmentInput {
     unloadingRemark: c.unloadingRemark,
     customerId: c.customerId,
     transporterId: c.transporterId,
-    vehicleNo: c.vehicleNo,
+    vehicleNo: fmtVehicle(c.vehicleNo),
     freight: c.freight,
+    transporterDetention: c.transporterDetention || undefined,
+    transporterUnloading: c.transporterUnloading || undefined,
+    transporterExtraRun: c.transporterExtraRun || undefined,
     advance: c.advance || undefined,
   };
 }

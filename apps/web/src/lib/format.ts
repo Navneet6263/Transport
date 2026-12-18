@@ -47,6 +47,24 @@ export function fileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** Stored form of a vehicle number: letters and digits only, upper case. */
+export function normaliseVehicle(value: string): string {
+  return value.replace(/[\s/.-]+/g, '').toUpperCase();
+}
+
+/** "DD03U9493" → "DD/03/U/9493". Numbers that don't follow the usual pattern are shown as typed. */
+export function fmtVehicle(value: string | null | undefined): string {
+  if (!value) return '';
+  const v = normaliseVehicle(value);
+  const m = /^([A-Z]{2})(\d{1,2})([A-Z]{0,3})(\d{1,4})$/.exec(v);
+  return m ? [m[1], m[2], m[3], m[4]].filter(Boolean).join('/') : v;
+}
+
+/** Main LR No. followed by any extra LR numbers. */
+export function lrLabel(c: { lrNo: string; extraLrNos?: string[] }): string {
+  return [c.lrNo, ...(c.extraLrNos ?? [])].join(', ');
+}
+
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }

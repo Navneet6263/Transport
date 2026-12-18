@@ -8,6 +8,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/page-header';
 import { LinkButton } from '@/components/ui/button';
 import { tripColumns } from '@/features/consignments/trip-columns';
+import { fmtVehicle, lrLabel } from '@/lib/format';
 import type { ConsignmentRow } from '@/lib/types';
 
 export function RecentTrips({ rows, loading }: { rows?: ConsignmentRow[]; loading?: boolean }) {
@@ -15,7 +16,7 @@ export function RecentTrips({ rows, loading }: { rows?: ConsignmentRow[]; loadin
   return (
     <Card>
       <CardHeader
-        title="Recent trips"
+        title="Recent Consignments"
         action={
           <Link href="/consignments" className="text-sm font-medium text-brand-600 hover:text-brand-700">
             View all
@@ -29,14 +30,14 @@ export function RecentTrips({ rows, loading }: { rows?: ConsignmentRow[]; loadin
           loading={loading}
           rowKey={(r) => r.id}
           onRowClick={(r) => router.push(`/consignments/${r.id}`)}
-          mobileTitle={(r) => r.lrNo}
-          mobileAside={(r) => <span className="text-xs text-ink-soft">{r.vehicleNo}</span>}
+          mobileTitle={(r) => lrLabel(r)}
+          mobileAside={(r) => <span className="font-mono text-xs text-ink-soft">{fmtVehicle(r.vehicleNo)}</span>}
           empty={
             <EmptyState
               icon={<ClipboardList className="size-5" />}
-              title="No trips yet"
+              title="No consignments yet"
               description="Add the first vehicle loaded today."
-              action={<LinkButton href="/consignments/new">Add trip</LinkButton>}
+              action={<LinkButton href="/consignments/new">Add Consignment</LinkButton>}
             />
           }
         />

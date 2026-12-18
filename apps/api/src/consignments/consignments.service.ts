@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { PaymentStatus, Prisma } from '@prisma/client';
+import { PaymentStatus, PodStatus, Prisma } from '@prisma/client';
 import { Paginated, paginate } from '../common/dto/list-query.dto';
 import { parseDateOnly, startOfTodayUtc } from '../common/utils/dates';
-import { computeCharges, round2, toNum } from '../common/utils/money';
+import { computeCharges, round2, toNum, transporterPayable } from '../common/utils/money';
+import { normaliseVehicle } from '../common/utils/vehicle';
 import { recalculateInvoice } from '../invoices/invoice-totals';
 import { LookupsService, normaliseLabel } from '../lookups/lookups.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -53,8 +54,9 @@ export class ConsignmentsService {
 
   /** Used by "Generate Invoice" – typing an LR No. pulls every detail entered on Daily Vehicle Loaded. */
   async getByLr(lrNo: string) {
-    const c = await this.prisma.consignment.findUnique({
-      where: { lrNo: lrNo.replace(/\s+/g, '').toUpperCase() },
+    const lr = lrNo.replace(/\s+/g, '').toUpperCase();
+    const c = await this.prisma.consignment.findFirst({
+      where: { OR: [{ lrNo: lr }, { extraLrNos: { has: lr } }] },
       include: DETAIL_INCLUDE,
     });
     if (!c) throw new NotFoundException(`No LR found with number ${lrNo}`);
@@ -63,13 +65,15 @@ export class ConsignmentsService {
 
   async create(dto: ConsignmentDto, userId: string) {
     await this.assertParties(dto.customerId, dto.transporterId);
-    this.assertAdvance(dto.freight, dto.advance ?? 0);
+    await this.assertLrNumbersFree(dto);
+    this.assertAdvance(transporterPayable(dto), dto.advance ?? 0);
     const { gstRate } = await this.settings.get();
     const rate = toNum(gstRate);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lookups.rememberMaterial(dto.materialType, tx);
+        await this.lookups.rememberLoadType(dto.loadType, tx);
         return tx.consignment.create({
           data: {
             ...this.toData(dto),
@@ -98,12 +102,14 @@ export class ConsignmentsService {
       throw new ConflictException('Remove this LR from its invoice before changing the Bill to Party');
     }
     await this.assertParties(dto.customerId, dto.transporterId);
-    this.assertAdvance(dto.freight, dto.advance ?? 0);
+    await this.assertLrNumbersFree(dto, id);
+    this.assertAdvance(transporterPayable(dto), dto.advance ?? 0);
     const rate = toNum(existing.gstRate);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lookups.rememberMaterial(dto.materialType, tx);
+        await this.lookups.rememberLoadType(dto.loadType, tx);
         const updated = await tx.consignment.update({
           where: { id },
           data: { ...this.toData(dto), ...computeCharges(dto, rate) },
@@ -123,10 +129,17 @@ export class ConsignmentsService {
     if (!c) throw new NotFoundException('LR not found');
 
     const advance = dto.advance ?? toNum(c.advance);
-    this.assertAdvance(toNum(c.freight), advance);
+    this.assertAdvance(toNum(c.transporterPayable), advance);
 
     const advanceStatus = dto.advanceStatus ?? c.advanceStatus;
     const balanceStatus = dto.balanceStatus ?? c.balanceStatus;
+    const podStatus = dto.podStatus ?? c.podStatus;
+    const dealerPodStatus = dto.dealerPodStatus ?? c.dealerPodStatus;
+
+    // Client rule: the balance is paid only after the transporter's original POD is in hand.
+    if (balanceStatus === PaymentStatus.PAID && c.balanceStatus !== PaymentStatus.PAID && podStatus !== PodStatus.RECEIVED) {
+      throw new BadRequestException('Balance cannot be paid until the original POD from the transporter is received');
+    }
 
     return this.prisma.consignment.update({
       where: { id },
@@ -136,6 +149,8 @@ export class ConsignmentsService {
         advancePaidOn: paidOn(advanceStatus, dto.advancePaidOn, c.advancePaidOn),
         balanceStatus,
         balancePaidOn: paidOn(balanceStatus, dto.balancePaidOn, c.balancePaidOn),
+        podStatus,
+        dealerPodStatus,
       },
       select: CONSIGNMENT_LIST_SELECT,
     });
@@ -152,16 +167,19 @@ export class ConsignmentsService {
   private toData(dto: ConsignmentDto) {
     return {
       lrNo: dto.lrNo,
+      extraLrNos: [...new Set(dto.extraLrNos ?? [])].filter((n) => n !== dto.lrNo),
       consignmentDate: parseDateOnly(dto.consignmentDate),
       fromLocation: dto.fromLocation,
       toLocation: dto.toLocation,
       actualDestination: dto.actualDestination ?? '',
       materialType: normaliseLabel(dto.materialType),
-      loadType: dto.loadType,
+      loadType: normaliseLabel(dto.loadType),
       extraRemark: dto.extraRemark ?? '',
       consignorName: dto.consignorName,
       consigneeName: dto.consigneeName,
       consignorInvoiceNos: dto.consignorInvoiceNos.map((s) => s.trim()).filter(Boolean),
+      internalNo: dto.internalNo ?? '',
+      invoiceNote: (dto.invoiceNote ?? '').replace(/\r\n/g, '\n'),
       srlRate: dto.srlRate,
       srlRateRemark: dto.srlRateRemark ?? '',
       extraCharges: dto.extraCharges ?? 0,
@@ -174,8 +192,12 @@ export class ConsignmentsService {
       unloadingRemark: dto.unloadingRemark ?? '',
       customerId: dto.customerId,
       transporterId: dto.transporterId,
-      vehicleNo: dto.vehicleNo,
+      vehicleNo: normaliseVehicle(dto.vehicleNo),
       freight: round2(dto.freight),
+      transporterDetention: round2(dto.transporterDetention ?? 0),
+      transporterUnloading: round2(dto.transporterUnloading ?? 0),
+      transporterExtraRun: round2(dto.transporterExtraRun ?? 0),
+      transporterPayable: transporterPayable(dto),
       advance: round2(dto.advance ?? 0),
     };
   }
@@ -189,8 +211,23 @@ export class ConsignmentsService {
     if (!transporter) throw new BadRequestException('Selected transporter does not exist');
   }
 
-  private assertAdvance(freight: number, advance: number) {
-    if (advance > freight) throw new BadRequestException('Advance cannot be more than freight');
+  private assertAdvance(payable: number, advance: number) {
+    if (advance > payable) throw new BadRequestException('Advance cannot be more than the amount payable to the transporter');
+  }
+
+  /** The main LR No. and any extra LR numbers must not be used on another consignment. */
+  private async assertLrNumbersFree(dto: ConsignmentDto, selfId?: string) {
+    const numbers = [dto.lrNo, ...(dto.extraLrNos ?? [])];
+    const clash = await this.prisma.consignment.findFirst({
+      where: {
+        id: selfId ? { not: selfId } : undefined,
+        OR: [{ lrNo: { in: numbers } }, { extraLrNos: { hasSome: numbers } }],
+      },
+      select: { lrNo: true, extraLrNos: true },
+    });
+    if (!clash) return;
+    const used = numbers.find((n) => n === clash.lrNo || clash.extraLrNos.includes(n));
+    throw new ConflictException(`LR No. ${used} is already used on LR ${clash.lrNo}`);
   }
 }
 

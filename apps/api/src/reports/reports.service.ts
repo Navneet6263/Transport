@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { AuthUser } from '../common/decorators/auth.decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { collections, customerOutstanding, gstRegister, outstanding } from './definitions/customer-reports';
+import { collections, customerOutstanding, gstRegister, outstanding, outstandingDaily } from './definitions/customer-reports';
 import { transporterPayments, transporterSummary } from './definitions/transporter-reports';
 import { podPending, profitReport, tripRegister } from './definitions/trip-reports';
 import { reportToExcel } from './report-excel';
@@ -15,6 +15,7 @@ const DEFINITIONS: ReportDefinition[] = [
   podPending,
   outstanding,
   customerOutstanding,
+  outstandingDaily,
   collections,
   gstRegister,
   profitReport,
@@ -29,7 +30,7 @@ export class ReportsService {
 
   /** Reports this user may run, for the Reports menu. */
   catalogue(user: AuthUser) {
-    return DEFINITIONS.filter((d) => this.allowed(d, user)).map(({ key, title, description, filters }) => ({
+    return DEFINITIONS.filter((d) => !d.hidden && this.allowed(d, user)).map(({ key, title, description, filters }) => ({
       key,
       title,
       description,

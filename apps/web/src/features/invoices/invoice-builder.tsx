@@ -16,6 +16,8 @@ import { inr, round2, todayISO } from '@/lib/format';
 import { useAction, useCustomers, useSettings } from '@/lib/queries';
 import type { Consignment, InvoiceDetail } from '@/lib/types';
 import { useMe } from '@/lib/use-me';
+import { cn } from '@/lib/cn';
+import { InvoicePreviewDialog } from './invoice-preview-dialog';
 import { LrPicker } from './lr-picker';
 import { SelectedLrCard } from './selected-lr-card';
 
@@ -36,6 +38,10 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
   const [invoiceDate, setInvoiceDate] = useState(invoice?.invoiceDate.slice(0, 10) ?? todayISO());
   const [ids, setIds] = useState<string[]>(invoice?.items.map((i) => i.consignment.id) ?? initialLrIds);
   const [intent, setIntent] = useState<Intent>('draft');
+  // null = not chosen yet → the default from Settings.
+  const [rcmChoice, setRcmChoice] = useState<boolean | null>(invoice?.reverseCharge ?? null);
+  const [isCash, setIsCash] = useState(invoice?.isCash ?? false);
+  const [preview, setPreview] = useState<Intent | null>(null);
 
   // Totals come from the same cached LR queries the cards use.
   const lrs = useQueries({
@@ -43,12 +49,13 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
   });
   const taxable = round2(lrs.reduce((a, q) => a + (q.data?.taxableAmount ?? 0), 0));
   const gst = round2(lrs.reduce((a, q) => a + (q.data?.gstAmount ?? 0), 0));
-  const rcm = invoice?.reverseCharge ?? settings?.gstReverseCharge ?? false;
+  const rcm = rcmChoice ?? settings?.gstReverseCharge ?? true;
+  const gstRate = invoice?.gstRate ?? settings?.gstRate ?? 5;
   const podMissing = lrs.filter((q) => q.data?.podStatus === 'NOT_RECEIVED').length;
 
   const save = useAction(
     async (which: Intent) => {
-      const body = { invoiceDate, consignmentIds: ids };
+      const body = { invoiceDate, consignmentIds: ids, reverseCharge: rcm, isCash };
       const saved = invoice
         ? await api<InvoiceDetail>(`/invoices/${invoice.id}`, { method: 'PUT', body })
         : await api<InvoiceDetail>('/invoices', { method: 'POST', body });
@@ -63,11 +70,24 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
     },
   );
 
+  /** Every save goes through the preview first (client request). */
   function run(which: Intent) {
     if (!customerId) return void toast.error('Choose the Bill to Party first');
     if (!ids.length) return void toast.error('Add at least one LR');
-    setIntent(which);
-    save.mutate(which);
+    if (lrs.some((q) => !q.data)) return void toast.error('LR details are still loading – try again in a moment');
+    setPreview(which);
+  }
+
+  function confirm() {
+    if (!preview) return;
+    setIntent(preview);
+    save.mutate(preview);
+  }
+
+  function addMany(list: Array<{ id: string; customer: { id: string } }>) {
+    if (!list.length) return;
+    if (!customerId) setCustomerId(list[0].customer.id);
+    setIds((prev) => [...prev, ...list.map((l) => l.id).filter((id) => !prev.includes(id))]);
   }
 
   function addLr(lr: { id: string; customer: { id: string } }) {
@@ -101,13 +121,32 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
             {!invoice && ids.length > 0 && (
               <p className="mt-2 text-xs text-ink-soft">Remove all LRs to change the Bill to Party.</p>
             )}
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Segment
+                label="GST"
+                value={rcm ? 'rcm' : 'gst'}
+                options={[['rcm', 'RCM (Reverse Charge)'], ['gst', `${gstRate}% GST On Bill`]]}
+                onChange={(v) => setRcmChoice(v === 'rcm')}
+              />
+              <Segment
+                label="Payment"
+                value={isCash ? 'cash' : 'credit'}
+                options={[['credit', 'Credit'], ['cash', 'Cash']]}
+                onChange={(v) => setIsCash(v === 'cash')}
+              />
+            </div>
+            <p className="mt-2 text-xs text-ink-soft">
+              {rcm
+                ? 'RCM: GST is not added – the customer pays it. The invoice says “GST is payable by the Service Receiver under RCM”.'
+                : `${gstRate}% GST is added to the bill (CGST + SGST in Maharashtra, IGST outside).`}
+            </p>
           </CardBody>
         </Card>
 
         <Card>
-          <CardHeader title="Add LRs" description="All LRs on one invoice must have the same Bill to Party." />
+          <CardHeader title="Add LRs" description="By LR No. or by date. One invoice can have many LRs of the same Bill to Party." />
           <CardBody>
-            <LrPicker customerId={customerId} selectedIds={ids} invoiceId={invoice?.id} onAdd={addLr} />
+            <LrPicker customerId={customerId} selectedIds={ids} invoiceId={invoice?.id} onAdd={addLr} onAddMany={addMany} />
           </CardBody>
         </Card>
 
@@ -134,8 +173,11 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
             <dl className="space-y-2 text-sm">
               <Row label="LRs" value={String(ids.length)} />
               <Row label="Taxable value" value={inr(taxable)} />
-              <Row label={`GST @ ${invoice?.gstRate ?? settings?.gstRate ?? 5}%`} value={inr(gst)} />
-              {rcm && <Row label="GST under RCM (paid by customer)" value={`− ${inr(gst)}`} muted />}
+              {rcm ? (
+                <Row label="GST" value="RCM – paid by customer" muted />
+              ) : (
+                <Row label={`GST @ ${gstRate}%`} value={inr(gst)} />
+              )}
               <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
                 <dt>Payable</dt>
                 <dd className="tabular">{inr(rcm ? taxable : taxable + gst)}</dd>
@@ -149,21 +191,58 @@ export function InvoiceBuilder({ invoice, initialCustomerId = '', initialLrIds =
             <div className="mt-5 flex flex-col gap-2">
               {isAdmin ? (
                 <Button size="lg" onClick={() => run('approve')} loading={save.isPending && intent === 'approve'}>
-                  Save & approve
+                  Preview & Approve
                 </Button>
               ) : (
                 <Button size="lg" onClick={() => run('submit')} loading={save.isPending && intent === 'submit'}>
-                  Save & send for approval
+                  Preview & Send For Approval
                 </Button>
               )}
               <Button variant="secondary" onClick={() => run('draft')} loading={save.isPending && intent === 'draft'}>
-                Save as draft
+                Preview & Save Draft
               </Button>
             </div>
             {!isAdmin && <p className="mt-3 text-xs text-ink-soft">The admin checks and digitally signs the invoice before it goes to the customer.</p>}
           </CardBody>
         </Card>
       </aside>
+      <InvoicePreviewDialog
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        onConfirm={confirm}
+        loading={save.isPending}
+        confirmLabel={preview === 'approve' ? 'Confirm & Approve' : preview === 'submit' ? 'Confirm & Send' : 'Confirm & Save Draft'}
+        invoiceNo={invoice?.invoiceNo}
+        invoiceDate={invoiceDate}
+        customer={customers?.find((c) => c.id === customerId)}
+        lrs={lrs.flatMap((q) => (q.data ? [q.data] : []))}
+        rcm={rcm}
+        isCash={isCash}
+        gstRate={gstRate}
+        settings={settings}
+      />
+    </div>
+  );
+}
+
+function Segment(props: { label: string; value: string; options: Array<[string, string]>; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-medium">{props.label}</span>
+      <div role="radiogroup" aria-label={props.label} className="grid h-11 grid-cols-2 gap-1 rounded-xl bg-black/[0.05] p-1 sm:h-10">
+        {props.options.map(([v, text]) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={props.value === v}
+            onClick={() => props.onChange(v)}
+            className={cn('truncate rounded-lg px-2 text-sm font-medium transition-all', props.value === v ? 'bg-white text-ink shadow-sm' : 'text-ink-soft hover:text-ink')}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

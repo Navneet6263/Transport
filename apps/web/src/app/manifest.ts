@@ -5,14 +5,15 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'SRL Logistics',
     short_name: 'SRL',
-    description: 'Trips, invoices, transporter payments and collections',
+    description: 'Consignments, invoices, transporter payments and collections',
     start_url: '/dashboard',
     display: 'standalone',
     background_color: '#f5f5f7',
     theme_color: '#f5f5f7',
     icons: [
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

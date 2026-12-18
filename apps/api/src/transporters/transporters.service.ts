@@ -3,6 +3,21 @@ import { Prisma } from '@prisma/client';
 import { PartyListQueryDto, TransporterDto } from '../common/dto/party.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
+/** Plain JSON for the bankAccounts column (empty optional fields stored as ""). */
+function toData(dto: TransporterDto) {
+  const { bankAccounts, ...rest } = dto;
+  if (!bankAccounts) return rest;
+  return {
+    ...rest,
+    bankAccounts: bankAccounts.map((a) => ({
+      bankName: a.bankName ?? '',
+      accountName: a.accountName ?? '',
+      accountNo: a.accountNo,
+      ifsc: a.ifsc ?? '',
+    })),
+  };
+}
+
 @Injectable()
 export class TransportersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -36,18 +51,18 @@ export class TransportersService {
   }
 
   create(dto: TransporterDto) {
-    return this.prisma.transporter.create({ data: dto });
+    return this.prisma.transporter.create({ data: toData(dto) });
   }
 
   async update(id: string, dto: TransporterDto) {
     await this.get(id);
-    return this.prisma.transporter.update({ where: { id }, data: dto });
+    return this.prisma.transporter.update({ where: { id }, data: toData(dto) });
   }
 
   async remove(id: string) {
     const used = await this.prisma.consignment.count({ where: { transporterId: id } });
     if (used > 0) {
-      throw new ConflictException('This transporter has trips. Mark it inactive instead of deleting.');
+      throw new ConflictException('This transporter has consignments. Mark it inactive instead of deleting.');
     }
     await this.get(id);
     await this.prisma.transporter.delete({ where: { id } });

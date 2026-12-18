@@ -1,8 +1,9 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FormGrid } from '@/components/ui/field';
@@ -23,18 +24,21 @@ interface Props {
 
 const EMPTY: PartyValues = {
   name: '', contactPerson: '', ownerName: '', phone: '', email: '', gstin: '', pan: '',
-  address: '', city: '', state: '', pincode: '', bankAccountNo: '', bankIfsc: '', isActive: true,
+  address: '', city: '', state: '', pincode: '', bankAccounts: [], isActive: true,
 };
 
 export function PartyFormDialog({ kind, open, onClose, party, onSaved }: Props) {
   const isTransporter = kind === 'transporter';
   const noun = isTransporter ? 'transporter' : 'customer';
   const form = useForm<PartyValues>({ resolver: zodResolver(partySchema), defaultValues: EMPTY });
-  const { register, handleSubmit, reset, formState } = form;
+  const { register, handleSubmit, reset, formState, control } = form;
   const e = formState.errors;
+  const banks = useFieldArray({ control, name: 'bankAccounts' });
 
   useEffect(() => {
-    if (open) reset(party ? { ...EMPTY, ...(party as Partial<PartyValues>) } : EMPTY);
+    if (!open) return;
+    const t = party && 'bankAccounts' in party ? party.bankAccounts : [];
+    reset(party ? { ...EMPTY, ...(party as Partial<PartyValues>), bankAccounts: t ?? [] } : EMPTY);
   }, [open, party, reset]);
 
   const save = useAction(
@@ -116,21 +120,61 @@ export function PartyFormDialog({ kind, open, onClose, party, onSaved }: Props) 
           <Field label="Pincode" error={e.pincode?.message}>
             <Input inputMode="numeric" maxLength={6} invalid={!!e.pincode} {...register('pincode')} />
           </Field>
-          {isTransporter && (
-            <>
-              <Field label="Bank account no.">
-                <Input inputMode="numeric" {...register('bankAccountNo')} />
-              </Field>
-              <Field label="IFSC" error={e.bankIfsc?.message}>
-                <Input className="uppercase" maxLength={11} invalid={!!e.bankIfsc} {...register('bankIfsc')} />
-              </Field>
-            </>
-          )}
         </FormGrid>
+        {isTransporter && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold">Bank Accounts</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                icon={<Plus className="size-4" />}
+                disabled={banks.fields.length >= 10}
+                onClick={() => banks.append({ bankName: '', accountName: '', accountNo: '', ifsc: '' })}
+              >
+                Add Bank Account
+              </Button>
+            </div>
+            {banks.fields.length === 0 && <p className="text-xs text-ink-soft">No bank account added.</p>}
+            {banks.fields.map((f, i) => {
+              const be = e.bankAccounts?.[i];
+              return (
+                <div key={f.id} className="rounded-2xl border border-line p-3 sm:p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-medium text-ink-soft">Account {i + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => banks.remove(i)}
+                      className="grid size-8 place-items-center rounded-lg text-ink-soft hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Remove account ${i + 1}`}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                  <FormGrid cols={2}>
+                    <Field label="Account Holder Name">
+                      <Input {...register(`bankAccounts.${i}.accountName`)} />
+                    </Field>
+                    <Field label="Bank Name">
+                      <Input {...register(`bankAccounts.${i}.bankName`)} />
+                    </Field>
+                    <Field label="Account No." required error={be?.accountNo?.message}>
+                      <Input inputMode="numeric" invalid={!!be?.accountNo} {...register(`bankAccounts.${i}.accountNo`)} />
+                    </Field>
+                    <Field label="IFSC" error={be?.ifsc?.message}>
+                      <Input className="uppercase" maxLength={11} invalid={!!be?.ifsc} {...register(`bankAccounts.${i}.ifsc`)} />
+                    </Field>
+                  </FormGrid>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {party && (
           <label className="flex items-center gap-2.5 text-sm">
             <input type="checkbox" className="size-4 accent-brand-600" {...register('isActive')} />
-            Active (inactive {noun}s are hidden from new trips)
+            Active (inactive {noun}s are hidden from new consignments)
           </label>
         )}
         <button type="submit" hidden />

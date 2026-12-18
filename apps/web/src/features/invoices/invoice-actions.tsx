@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, CheckCircle2, Download, Eye, Pencil, Send, Share2, Wallet, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Download, Eye, FileStack, Pencil, RotateCcw, Send, Share2, Wallet, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Button, LinkButton } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
@@ -34,6 +34,10 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
     invalidate: INVALIDATE,
     onSuccess: () => setRejectOpen(false),
   });
+  const reopen = useAction(() => api(`/invoices/${id}/reopen`, { method: 'POST' }), {
+    success: 'Invoice reopened – correct it and approve again',
+    invalidate: INVALIDATE,
+  });
   const cancel = useAction(() => api(`/invoices/${id}/cancel`, { method: 'POST' }), { success: 'Invoice cancelled', invalidate: INVALIDATE });
 
   const editable = s === 'DRAFT' || s === 'REJECTED';
@@ -44,8 +48,16 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
       <LinkButton href={fileUrl(`/invoices/${id}/pdf`)} external variant="secondary" icon={<Eye className="size-4" />}>
         View PDF
       </LinkButton>
-      <LinkButton href={fileUrl(`/invoices/${id}/pdf`, { download: 1 })} external variant="secondary" icon={<Download className="size-4" />}>
+      <LinkButton href={fileUrl(`/invoices/${id}/pdf`, { download: 1 })} download variant="secondary" icon={<Download className="size-4" />}>
         Download
+      </LinkButton>
+      <LinkButton
+        href={fileUrl(`/invoices/${id}/pdf`, { download: 1, attachments: 1 })}
+        download
+        variant="secondary"
+        icon={<FileStack className="size-4" />}
+      >
+        Invoice + Documents
       </LinkButton>
       {s === 'APPROVED' && (
         <Button
@@ -93,6 +105,24 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail }) {
           }}
         >
           Approve & sign
+        </Button>
+      )}
+      {isAdmin && s === 'APPROVED' && (
+        <Button
+          variant="secondary"
+          loading={reopen.isPending}
+          icon={<RotateCcw className="size-4" />}
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Correct ${invoice.invoiceNo}?`,
+              message:
+                'The invoice goes back to Draft with the same number. You can then change its date (same financial year), GST type or LRs and approve it again. Check GST implications with your CA if it was already filed.',
+              confirmLabel: 'Reopen for correction',
+            });
+            if (ok) reopen.mutate(undefined);
+          }}
+        >
+          Correct Invoice
         </Button>
       )}
       {canPay && (

@@ -8,20 +8,20 @@ import { Combobox } from '@/components/ui/combobox';
 import { Field, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PartyFormDialog } from '@/features/vendors/party-form-dialog';
-import { inr, round2 } from '@/lib/format';
+import { fmtVehicle, inr, round2 } from '@/lib/format';
 import { useTransporters } from '@/lib/queries';
-import { asNumber, type ConsignmentInput } from './schema';
+import { asNumber, transporterTotal, type ConsignmentInput } from './schema';
 
 type Form = UseFormReturn<ConsignmentInput>;
 type AmountKey = 'srlRate' | 'extraCharges' | 'detentionCharges' | 'changeDeliveryCharges' | 'unloadingCharges';
 type RemarkKey = 'srlRateRemark' | 'extraChargesRemark' | 'detentionRemark' | 'changeDeliveryRemark' | 'unloadingRemark';
 
 const CHARGES: Array<{ amount: AmountKey; remark: RemarkKey; label: string; required?: boolean }> = [
-  { amount: 'srlRate', remark: 'srlRateRemark', label: 'SRL invoice rate', required: true },
-  { amount: 'extraCharges', remark: 'extraChargesRemark', label: 'Extra charges' },
-  { amount: 'detentionCharges', remark: 'detentionRemark', label: 'Detention charges' },
-  { amount: 'changeDeliveryCharges', remark: 'changeDeliveryRemark', label: 'Change in delivery charges' },
-  { amount: 'unloadingCharges', remark: 'unloadingRemark', label: 'Unloading charges' },
+  { amount: 'srlRate', remark: 'srlRateRemark', label: 'SRL Invoice Rate', required: true },
+  { amount: 'extraCharges', remark: 'extraChargesRemark', label: 'Extra Charges' },
+  { amount: 'detentionCharges', remark: 'detentionRemark', label: 'Detention Charges' },
+  { amount: 'changeDeliveryCharges', remark: 'changeDeliveryRemark', label: 'Change In Delivery Charges' },
+  { amount: 'unloadingCharges', remark: 'unloadingRemark', label: 'Unloading Charges' },
 ];
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -35,7 +35,7 @@ export function ChargesSection({ form, gstRate }: { form: Form; gstRate: number 
 
   return (
     <Card>
-      <CardHeader title="Billing charges" description="What we charge the Bill to Party for this trip." icon={<IndianRupee className="size-4.5" />} />
+      <CardHeader title="Billing Charges" description="What we charge the Bill to Party for this consignment. Extra charges print as separate (+) lines on the invoice; their remark is printed too." icon={<IndianRupee className="size-4.5" />} />
       <CardBody className="space-y-3">
         {CHARGES.map((c) => (
           <div key={c.amount} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-4">
@@ -77,20 +77,33 @@ export function ChargesSection({ form, gstRate }: { form: Form; gstRate: number 
   );
 }
 
+type TransporterKey = 'freight' | 'transporterDetention' | 'transporterUnloading' | 'transporterExtraRun' | 'advance';
+const TRANSPORTER_AMOUNTS: Array<{ key: TransporterKey; label: string; required?: boolean }> = [
+  { key: 'freight', label: 'Freight', required: true },
+  { key: 'transporterDetention', label: 'Detention (To Transporter)' },
+  { key: 'transporterUnloading', label: 'Unloading (To Transporter)' },
+  { key: 'transporterExtraRun', label: 'Extra Run (To Transporter)' },
+  { key: 'advance', label: 'Advance' },
+];
+
 export function TransporterSection({ form }: { form: Form }) {
   const { register, control, formState, setValue } = form;
   const e = formState.errors;
   const { data: transporters } = useTransporters(true);
   const [adding, setAdding] = useState(false);
-  const [freight, advance] = useWatch({ control, name: ['freight', 'advance'] });
-  const balance = round2(n(freight) - n(advance));
+  const [freight, transporterDetention, transporterUnloading, transporterExtraRun, advance] = useWatch({
+    control,
+    name: ['freight', 'transporterDetention', 'transporterUnloading', 'transporterExtraRun', 'advance'],
+  });
+  const payable = transporterTotal({ freight, transporterDetention, transporterUnloading, transporterExtraRun });
+  const balance = round2(payable - n(advance));
 
   return (
     <Card>
-      <CardHeader title="Transporter & vehicle" description="Who carries the load and what we pay them." icon={<Truck className="size-4.5" />} />
+      <CardHeader title="Transporter & Vehicle" description="Who carries the load and what we pay them." icon={<Truck className="size-4.5" />} />
       <CardBody>
         <FormGrid cols={2}>
-          <Field label="Transporter name" htmlFor="transporterId" required error={e.transporterId?.message}>
+          <Field label="Transporter Name" htmlFor="transporterId" required error={e.transporterId?.message}>
             <Controller
               control={control}
               name="transporterId"
@@ -107,22 +120,42 @@ export function TransporterSection({ form }: { form: Form }) {
               )}
             />
           </Field>
-          <Field label="Vehicle no." htmlFor="vehicleNo" required error={e.vehicleNo?.message}>
-            <Input id="vehicleNo" className="font-mono uppercase" placeholder="UP32AB1234" invalid={!!e.vehicleNo} {...register('vehicleNo')} />
+          <Field label="Vehicle No." htmlFor="vehicleNo" required error={e.vehicleNo?.message}>
+            <Input
+              id="vehicleNo"
+              className="font-mono uppercase"
+              placeholder="DD/03/U/9493"
+              autoComplete="off"
+              invalid={!!e.vehicleNo}
+              {...register('vehicleNo', { onBlur: (ev) => setValue('vehicleNo', fmtVehicle(ev.target.value)) })}
+            />
           </Field>
-          <Field label="Freight" htmlFor="freight" required error={e.freight?.message}>
-            <Input id="freight" type="number" inputMode="decimal" step="0.01" leading="₹" className="tabular" invalid={!!e.freight} {...register('freight', asNumber)} />
-          </Field>
-          <Field label="Advance" htmlFor="advance" error={e.advance?.message}>
-            <Input id="advance" type="number" inputMode="decimal" step="0.01" leading="₹" className="tabular" invalid={!!e.advance} {...register('advance', asNumber)} />
-          </Field>
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[13px] font-medium">Balance</span>
-            <div className="flex h-11 items-center rounded-xl bg-zinc-50 px-3.5 text-[15px] font-semibold tabular sm:h-10 sm:text-sm">
-              {inr(balance)}
-            </div>
-          </div>
+          {TRANSPORTER_AMOUNTS.map((a) => (
+            <Field key={a.key} label={a.label} htmlFor={a.key} required={a.required} error={e[a.key]?.message}>
+              <Input
+                id={a.key}
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                leading="₹"
+                className="tabular"
+                invalid={!!e[a.key]}
+                {...register(a.key, asNumber)}
+              />
+            </Field>
+          ))}
         </FormGrid>
+        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-zinc-50 p-4 text-sm">
+          <div>
+            <dt className="text-ink-soft">Total Payable</dt>
+            <dd className="mt-0.5 font-semibold tabular">{inr(payable)}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-soft">Balance</dt>
+            <dd className="mt-0.5 font-semibold tabular">{inr(balance)}</dd>
+          </div>
+        </dl>
       </CardBody>
       <PartyFormDialog
         kind="transporter"

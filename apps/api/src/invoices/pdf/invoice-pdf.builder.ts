@@ -1,232 +1,281 @@
 import { Setting } from '@prisma/client';
 import { amountInWords } from '../../common/utils/amount-in-words';
-import { formatDateIN } from '../../common/utils/dates';
-import { round2, toNum } from '../../common/utils/money';
+import { toNum } from '../../common/utils/money';
 import { InvoiceDetail } from '../invoice-queries';
-import { box, COLORS, CONTENT_WIDTH, Doc, field, FONT, hline, inr, isInterState, LEFT, PAGE, RIGHT } from './pdf-helpers';
+import { buildParticulars, ParticularBlock, plainAmount, slashDate, taxRows } from './invoice-lines';
+import { CONTENT_WIDTH, Doc, isInterState, LEFT, PAGE, RIGHT } from './pdf-helpers';
 
 interface Assets {
   logo: string | null;
   signature: string | null;
+  /** The built-in SRL artwork already carries the tagline, so it must not be printed twice. */
+  logoHasTagline?: boolean;
 }
 
-// Column layout of the LR table (widths add up to CONTENT_WIDTH ≈ 446.9).
-const COLS = [
-  { key: 'sn', title: '#', width: 18, align: 'center' as const },
-  { key: 'lr', title: 'LR No. / Date', width: 74 },
-  { key: 'route', title: 'Route / Material', width: 118 },
-  { key: 'vehicle', title: 'Vehicle', width: 62 },
-  { key: 'freight', title: 'Freight', width: 56, align: 'right' as const },
-  { key: 'other', title: 'Other Chg.', width: 52, align: 'right' as const },
-  { key: 'amount', title: 'Amount', width: 66.9, align: 'right' as const },
-];
-const FOOTER_SPACE = 250;
+/**
+ * Tax invoice laid out like SRL Logistics' own invoices (B5, bordered boxes,
+ * Particulars / Rate / Amount, CGST-SGST-IGST "RCM" rows, PAN/GSTIN, RCM note and bank line).
+ */
+const INK = '#111111';
+const NAVY = '#0A2F41';
+const RED = '#C00000';
+const BOLD = 'Helvetica-Bold';
+const REG = 'Helvetica';
+const ITALIC_BOLD = 'Helvetica-BoldOblique';
+
+const FRAME = { x: LEFT - 8, y: 14, w: CONTENT_WIDTH + 16, h: PAGE.height - 28 };
+const COL = { rate: 56, amount: 70 };
+const PART_W = CONTENT_WIDTH - COL.rate - COL.amount;
+const X_RATE = LEFT + PART_W;
+const X_AMOUNT = X_RATE + COL.rate;
+const LINE_H = 17;
+const BODY_FONT = 9.5;
 
 export class InvoicePdfBuilder {
-  private y = PAGE.margin;
+  private y = 0;
+  private readonly rcm: boolean;
 
   constructor(
     private readonly doc: Doc,
     private readonly inv: InvoiceDetail,
     private readonly s: Setting,
     private readonly assets: Assets,
-  ) {}
+  ) {
+    this.rcm = inv.reverseCharge;
+  }
 
   build() {
+    this.frame();
     this.header();
     this.parties();
-    this.table();
-    this.totals();
-    this.footer();
+    this.particulars(buildParticulars(this.inv));
+  }
+
+  private stroke(width = 0.8) {
+    return this.doc.lineWidth(width).strokeColor(INK);
+  }
+
+  private frame() {
+    // Everything is positioned by hand; without this PDFKit starts a new page for text near the bottom edge.
+    this.doc.page.margins.bottom = 0;
+    this.stroke(1.4).rect(FRAME.x, FRAME.y, FRAME.w, FRAME.h).stroke();
+  }
+
+  /** Company name in the logo colours: first word navy, the rest red ("SRL Logistics"). */
+  private brandName(text: string, x: number, y: number, size: number, opts: { align?: 'right' } = {}) {
+    const { doc } = this;
+    const [first, ...rest] = text.split(' ');
+    doc.font(BOLD).fontSize(size);
+    const full = doc.widthOfString(text);
+    const startX = opts.align === 'right' ? x - full : x;
+    doc.fillColor(NAVY).text(first, startX, y, { lineBreak: false });
+    if (rest.length) doc.fillColor(RED).text(` ${rest.join(' ')}`, startX + doc.widthOfString(first), y, { lineBreak: false });
+    doc.fillColor(INK);
   }
 
   private header() {
     const { doc, s } = this;
-    let textX = LEFT;
+    doc.font(BOLD).fontSize(10.6).fillColor(INK).text('TAX INVOICE', LEFT, 24, { width: CONTENT_WIDTH, align: 'center' });
+
+    // Same proportions as the client's own invoice: logo block on the left ~38 % of the frame, details from ~54 %.
+    const top = 44;
+    const logoX = FRAME.x + 46;
+    const logoW = 174;
+    const logoH = 88;
+    let leftBottom = top;
     if (this.assets.logo) {
-      doc.image(this.assets.logo, LEFT, this.y, { fit: [54, 54] });
-      textX = LEFT + 62;
+      doc.image(this.assets.logo, logoX, top, { fit: [logoW, logoH], align: 'center', valign: 'center' });
+      leftBottom = top + logoH;
     }
-    const w = 250;
-    doc.font(FONT.bold).fontSize(14).fillColor(COLORS.text).text(s.companyName, textX, this.y, { width: w });
-    const address = [s.address, [s.city, s.state, s.pincode].filter(Boolean).join(', ')].filter(Boolean).join('\n');
-    doc.font(FONT.regular).fontSize(7.5).fillColor(COLORS.muted).text(address, textX, doc.y + 2, { width: w });
-    const ids = [s.gstin && `GSTIN: ${s.gstin}`, s.pan && `PAN: ${s.pan}`].filter(Boolean).join('   ');
-    const contact = [s.phone && `Ph: ${s.phone}`, s.email].filter(Boolean).join('   ');
-    doc.text([ids, contact].filter(Boolean).join('\n'), textX, doc.y + 1, { width: w });
-    const leftBottom = Math.max(doc.y, this.y + 54);
+    if (s.tagline && !this.assets.logoHasTagline) {
+      doc.font(ITALIC_BOLD).fontSize(9).text(`" ${s.tagline.replace(/^"|"$/g, '')} "`, logoX, leftBottom + 2, { width: logoW, align: 'center' });
+      leftBottom = doc.y;
+    }
 
-    const bx = RIGHT - 130;
-    box(doc, bx, this.y, 130, 54, COLORS.fill);
-    doc.font(FONT.bold).fontSize(11).fillColor(COLORS.accent).text('TAX INVOICE', bx, this.y + 8, { width: 130, align: 'center' });
-    doc.font(FONT.regular).fontSize(7).fillColor(COLORS.muted).text('Original for Recipient', bx, this.y + 23, { width: 130, align: 'center' });
-    doc.font(FONT.bold).fontSize(8.5).fillColor(COLORS.text).text(this.inv.invoiceNo, bx, this.y + 35, { width: 130, align: 'center' });
-
-    this.y = leftBottom + 10;
-    hline(doc, this.y);
-    this.y += 8;
+    const rx = FRAME.x + 244;
+    const rw = RIGHT - rx;
+    this.brandName(s.companyName, rx, top, 23);
+    const phone = /^\d{10}$/.test(s.phone) ? `+91 ${s.phone}` : s.phone;
+    const cityLine = [s.city && `${s.city}${s.pincode ? `: - ${s.pincode}` : ''}`, phone && `Mob.: - ${phone}`].filter(Boolean).join(' ');
+    const lines = [s.address, cityLine, s.website && `Web Site:- ${s.website}`, s.email && `Email: - ${s.email}`].filter(Boolean);
+    doc.font(REG).fontSize(9.6).fillColor(INK);
+    let y = top + 29;
+    for (const [i, line] of lines.entries()) {
+      doc.text(line, rx, y, { width: rw });
+      y = doc.y + (i === 0 ? 8 : 3.5);
+    }
+    this.y = Math.max(leftBottom, y) + 8;
   }
 
   private parties() {
-    const { doc, inv, s } = this;
+    const { doc, inv } = this;
     const c = inv.customer;
-    const half = CONTENT_WIDTH / 2 - 6;
     const top = this.y;
+    const leftW = CONTENT_WIDTH * 0.5 - 8;
+    const rx = LEFT + CONTENT_WIDTH * 0.5 + 8;
+    const rw = RIGHT - rx;
+    const boxH = 21;
+    const gap = 5;
 
-    doc.font(FONT.regular).fontSize(6.5).fillColor(COLORS.muted).text('BILL TO', LEFT, top);
-    doc.font(FONT.bold).fontSize(9.5).fillColor(COLORS.text).text(c.name, LEFT, top + 9, { width: half });
+    // Bill To
+    const pad = 6;
+    doc.font(BOLD).fontSize(8.5).text('Bill To,', LEFT + pad, top + pad, { width: leftW - pad * 2 });
+    doc.font(BOLD).fontSize(9).text(c.name, LEFT + pad, doc.y + 1.5, { width: leftW - pad * 2 });
     const addr = [c.address, [c.city, c.state, c.pincode].filter(Boolean).join(', ')].filter(Boolean).join('\n');
-    doc.font(FONT.regular).fontSize(7.5).fillColor(COLORS.text).text(addr || '-', LEFT, doc.y + 2, { width: half });
-    if (c.gstin) doc.font(FONT.bold).text(`GSTIN: ${c.gstin}`, LEFT, doc.y + 2, { width: half });
-    const leftEnd = doc.y;
+    if (addr) doc.font(REG).fontSize(7.4).text(addr, LEFT + pad, doc.y + 1.5, { width: leftW - pad * 2 });
+    if (c.gstin) doc.font(BOLD).fontSize(8).text(`GSTIN No. ${c.gstin}`, LEFT + pad, doc.y + 2, { width: leftW - pad * 2 });
+    const rightH = boxH * 3 + gap * 2;
+    const leftH = Math.max(doc.y + pad - top, rightH);
+    this.stroke().rect(LEFT, top, leftW, leftH).stroke();
 
-    const rx = LEFT + CONTENT_WIDTH / 2 + 6;
-    const colW = half / 2 - 4;
-    let ry = field(doc, 'Invoice Date', formatDateIN(inv.invoiceDate), rx, top, colW);
-    field(doc, 'Financial Year', inv.financialYear, rx + colW + 8, top, colW);
-    const ry2 = field(doc, 'Place of Supply', c.state || s.state, rx, ry, colW);
-    field(doc, 'SAC Code', s.sacCode, rx + colW + 8, ry, colW);
-    ry = field(doc, 'Reverse Charge', inv.reverseCharge ? 'Yes' : 'No', rx, ry2, colW);
-    field(doc, 'Total LRs', String(inv.items.length), rx + colW + 8, ry2, colW);
+    // Invoice No. / Date / Cash – Credit
+    const row = (y: number, label: string, value: string) => {
+      this.stroke().rect(rx, y, rw, boxH).stroke();
+      doc.font(BOLD).fontSize(9).text(label, rx + 8, y + 6.5, { lineBreak: false });
+      doc.text(value, rx + 82, y + 6.5, { width: rw - 90, lineBreak: false });
+    };
+    row(top, 'Invoice No.: -', inv.invoiceNo);
+    row(top + boxH + gap, 'Date: -', slashDate(inv.invoiceDate));
+    const y3 = top + (boxH + gap) * 2;
+    const half = (rw - 14) / 2;
+    for (const [i, label] of ['Cash', 'Credit'].entries()) {
+      const bx = rx + i * (half + 14);
+      this.stroke().rect(bx, y3, half, boxH).stroke();
+      doc.font(BOLD).fontSize(9).text(label, bx, y3 + 6.5, { width: half, align: 'center' });
+      if ((label === 'Cash') === inv.isCash) this.tick(bx + half / 2 + doc.widthOfString(label) / 2 + 5, y3 + 7);
+    }
+    this.y = top + Math.max(leftH, rightH) + 8;
+  }
 
-    this.y = Math.max(leftEnd, ry) + 10;
+  /** Pen-style tick mark next to the chosen Cash / Credit box. */
+  private tick(x: number, y: number) {
+    this.doc.save().lineWidth(1.3).strokeColor('#1D4ED8').moveTo(x, y + 4).lineTo(x + 3, y + 7.5).lineTo(x + 10, y - 1).stroke().restore();
   }
 
   private tableHeader() {
     const { doc } = this;
-    box(doc, LEFT, this.y, CONTENT_WIDTH, 16, COLORS.fill);
-    let x = LEFT;
-    doc.font(FONT.bold).fontSize(7).fillColor(COLORS.text);
-    for (const col of COLS) {
-      doc.text(col.title, x + 3, this.y + 5, { width: col.width - 6, align: col.align ?? 'left' });
-      x += col.width;
-    }
-    this.y += 16;
+    const h = 18;
+    this.stroke().rect(LEFT, this.y, CONTENT_WIDTH, h).stroke();
+    this.vlines(this.y, this.y + h);
+    doc.font(BOLD).fontSize(9).fillColor(INK);
+    doc.text('Particulars', LEFT, this.y + 5.5, { width: PART_W, align: 'center' });
+    doc.text('Rate', X_RATE, this.y + 5.5, { width: COL.rate, align: 'center' });
+    doc.text('Amount', X_AMOUNT, this.y + 5.5, { width: COL.amount, align: 'center' });
+    this.y += h;
   }
 
-  private table() {
+  private vlines(y1: number, y2: number) {
+    this.stroke().moveTo(X_RATE, y1).lineTo(X_RATE, y2).moveTo(X_AMOUNT, y1).lineTo(X_AMOUNT, y2).stroke();
+  }
+
+  private blockHeight(block: ParticularBlock) {
+    this.doc.font(BOLD).fontSize(BODY_FONT);
+    return block.reduce((h, l) => h + Math.max(LINE_H, this.doc.heightOfString(l.text, { width: PART_W - 16 }) + 6), 0) + 8;
+  }
+
+  private particulars(blocks: ParticularBlock[]) {
     const { doc } = this;
+    const footerH = this.footerHeight();
     this.tableHeader();
+    let bodyTop = this.y;
+    this.y += 6;
 
-    this.inv.items.forEach((item, i) => {
-      const c = item.consignment;
-      const other = round2(
-        toNum(c.extraCharges) + toNum(c.detentionCharges) + toNum(c.changeDeliveryCharges) + toNum(c.unloadingCharges),
-      );
-      const route = [`${c.fromLocation} to ${c.toLocation}`, c.actualDestination && `Dest: ${c.actualDestination}`, c.materialType]
-        .filter(Boolean)
-        .join('\n');
-      const lr = [c.lrNo, formatDateIN(c.consignmentDate), c.consignorInvoiceNos.length ? `Inv: ${c.consignorInvoiceNos.join(', ')}` : '']
-        .filter(Boolean)
-        .join('\n');
-      const cells: Record<string, string> = {
-        sn: String(i + 1),
-        lr,
-        route,
-        vehicle: `${c.vehicleNo}\n${c.loadType}`,
-        freight: inr(toNum(c.srlRate)),
-        other: other ? inr(other) : '-',
-        amount: inr(toNum(item.taxableAmount)),
-      };
-
-      doc.font(FONT.regular).fontSize(7.2);
-      const rowH = Math.max(...COLS.map((col) => doc.heightOfString(cells[col.key], { width: col.width - 6 }))) + 8;
-
-      if (this.y + rowH > PAGE.height - PAGE.margin - 20) {
+    for (const block of blocks) {
+      const lastBottom = PAGE.height - 22 - footerH;
+      if (this.y + this.blockHeight(block) > lastBottom && this.y > bodyTop + 10) {
+        // Continue on the next page: close this page's table and start a fresh one.
+        const end = FRAME.y + FRAME.h - 6;
+        this.stroke().rect(LEFT, bodyTop, CONTENT_WIDTH, end - bodyTop).stroke();
+        this.vlines(bodyTop, end);
+        doc.font(REG).fontSize(7.5).text('Continued on next page…', LEFT + 8, end - 14, { width: PART_W - 16 });
         doc.addPage();
-        this.y = PAGE.margin;
+        this.frame();
+        doc.font(BOLD).fontSize(9).text(`Invoice No.: - ${this.inv.invoiceNo} (continued)`, LEFT, 26, { width: CONTENT_WIDTH });
+        this.y = 44;
         this.tableHeader();
+        bodyTop = this.y;
+        this.y += 6;
       }
+      for (const line of block) this.drawLine(line);
+      this.y += 8;
+    }
 
-      let x = LEFT;
-      for (const col of COLS) {
-        doc.font(col.key === 'amount' ? FONT.bold : FONT.regular).fillColor(COLORS.text);
-        doc.text(cells[col.key], x + 3, this.y + 4, { width: col.width - 6, align: col.align ?? 'left' });
-        x += col.width;
-      }
-      this.y += rowH;
-      hline(doc, this.y);
-    });
+    const taxTop = PAGE.height - 22 - footerH;
+    this.stroke().rect(LEFT, bodyTop, CONTENT_WIDTH, taxTop - bodyTop).stroke();
+    this.vlines(bodyTop, taxTop);
+    this.taxesAndFooter(taxTop);
   }
 
-  private totals() {
-    const { doc, inv, s } = this;
-    if (this.y + FOOTER_SPACE > PAGE.height - PAGE.margin) {
-      doc.addPage();
-      this.y = PAGE.margin;
+  private drawLine(line: ParticularBlock[number]) {
+    const { doc } = this;
+    const x = LEFT + 8;
+    const w = PART_W - 16;
+    let tx = x;
+    if (line.plus) {
+      doc.font(BOLD).fontSize(BODY_FONT).text('(+) ', x, this.y, { lineBreak: false });
+      tx = x + doc.widthOfString('(+) ');
     }
-    this.y += 8;
-
-    const taxable = toNum(inv.taxableAmount);
-    const gst = toNum(inv.gstAmount);
-    const rate = toNum(inv.gstRate);
-    const inter = isInterState(s, inv.customer);
-
-    const rows: Array<[string, string, boolean?]> = [['Taxable Value', inr(taxable)]];
-    if (inter) rows.push([`IGST @ ${rate}%`, inr(gst)]);
-    else {
-      rows.push([`CGST @ ${rate / 2}%`, inr(round2(gst / 2))]);
-      rows.push([`SGST @ ${rate / 2}%`, inr(round2(gst - round2(gst / 2)))]);
-    }
-    rows.push(['Invoice Value', inr(round2(taxable + gst))]);
-    if (inv.reverseCharge) rows.push(['Less: GST under RCM', `(${inr(gst)})`]);
-    rows.push(['Amount Payable (Rs.)', inr(toNum(inv.totalAmount)), true]);
-
-    const tx = RIGHT - 210;
-    const top = this.y;
-    for (const [label, value, strong] of rows) {
-      if (strong) box(doc, tx, this.y - 2, 210, 16, COLORS.fill);
-      doc.font(strong ? FONT.bold : FONT.regular).fontSize(strong ? 8.5 : 7.8).fillColor(COLORS.text);
-      doc.text(label, tx + 4, this.y + 2, { width: 130 });
-      doc.text(value, tx + 134, this.y + 2, { width: 72, align: 'right' });
-      this.y += strong ? 18 : 13;
-    }
-
-    const wordsW = CONTENT_WIDTH - 222;
-    doc.font(FONT.regular).fontSize(6.5).fillColor(COLORS.muted).text('AMOUNT IN WORDS', LEFT, top);
-    doc.font(FONT.bold).fontSize(8).fillColor(COLORS.text).text(amountInWords(toNum(inv.totalAmount)), LEFT, top + 9, { width: wordsW });
-    if (inv.reverseCharge) {
-      doc.font(FONT.regular).fontSize(7).fillColor(COLORS.muted)
-        .text('Tax is payable on reverse charge basis by the recipient.', LEFT, doc.y + 4, { width: wordsW });
-    }
-    this.y = Math.max(this.y, doc.y) + 10;
-    hline(doc, this.y);
-    this.y += 8;
+    doc.font(line.strong ? BOLD : REG).fontSize(BODY_FONT).fillColor(INK);
+    doc.text(line.text, tx, this.y, { width: w - (tx - x), underline: !!line.strong });
+    const bottom = doc.y;
+    doc.font(REG).fontSize(BODY_FONT + 0.5);
+    if (line.rate) doc.text(line.rate, X_RATE, this.y, { width: COL.rate, align: 'center' });
+    if (line.amount !== undefined) doc.text(plainAmount(line.amount), X_AMOUNT, this.y, { width: COL.amount - 8, align: 'right' });
+    this.y = Math.max(bottom + 6, this.y + LINE_H);
   }
 
-  private footer() {
+  private footerHeight() {
+    return 13 * 3 + 22 + 40 + (this.rcm ? 15 : 0) + 15 + (this.s.invoiceTerms ? 30 : 0);
+  }
+
+  private taxesAndFooter(top: number) {
     const { doc, inv, s } = this;
-    const top = this.y;
-    const leftW = CONTENT_WIDTH - 180;
-
-    doc.font(FONT.regular).fontSize(6.5).fillColor(COLORS.muted).text('BANK DETAILS', LEFT, top);
-    const bank = [
-      s.bankName && `Bank: ${s.bankName}`,
-      s.bankAccountNo && `A/c No: ${s.bankAccountNo}`,
-      s.bankIfsc && `IFSC: ${s.bankIfsc}`,
-      s.bankBranch && `Branch: ${s.bankBranch}`,
-    ].filter(Boolean).join('\n');
-    doc.font(FONT.regular).fontSize(7.5).fillColor(COLORS.text).text(bank || '-', LEFT, top + 9, { width: leftW });
-
-    if (s.invoiceTerms) {
-      doc.font(FONT.regular).fontSize(6.5).fillColor(COLORS.muted).text('TERMS & CONDITIONS', LEFT, doc.y + 8);
-      doc.font(FONT.regular).fontSize(6.8).fillColor(COLORS.text).text(s.invoiceTerms, LEFT, doc.y + 2, { width: leftW });
+    const rows = taxRows(inv, isInterState(s, inv.customer));
+    let y = top;
+    for (const r of rows) {
+      this.stroke(0.6).rect(X_RATE, y, COL.rate, 13).rect(X_AMOUNT, y, COL.amount, 13).stroke();
+      doc.font(BOLD).fontSize(7).text(r.label, X_RATE, y + 3.5, { width: COL.rate, align: 'center', underline: r.value === 'RCM' });
+      doc.text(r.value, X_AMOUNT, y + 3.5, { width: COL.amount, align: 'center', underline: r.value === 'RCM' });
+      y += 13;
     }
+    const totalH = 22;
+    this.stroke().rect(X_RATE, y, COL.rate, totalH).rect(X_AMOUNT, y, COL.amount, totalH).stroke();
+    doc.font(BOLD).fontSize(8.5).text('TOTAL', X_RATE, y + 7, { width: COL.rate, align: 'center' });
+    doc.font(REG).fontSize(11).text(plainAmount(toNum(inv.totalAmount)), X_AMOUNT, y + 6, { width: COL.amount - 8, align: 'right' });
+    const wordsBottom = y + totalH;
+    this.stroke().rect(LEFT, top, PART_W, wordsBottom - top).stroke();
+    doc.font(BOLD).fontSize(10).text(`Rs. ${amountInWords(toNum(inv.totalAmount))}.`, LEFT + 8, top + 20, { width: PART_W - 16 });
+    y = wordsBottom;
 
-    const sx = RIGHT - 170;
-    doc.font(FONT.bold).fontSize(8).fillColor(COLORS.text).text(`For ${s.companyName}`, sx, top, { width: 170, align: 'right' });
+    // PAN / GSTIN · For <company> with the signature (only once the admin has approved).
+    const signH = 40;
+    this.stroke().rect(LEFT, y, CONTENT_WIDTH, signH).stroke();
+    doc.font(BOLD).fontSize(7.8).fillColor(INK);
+    doc.text('PAN No:', LEFT + 8, y + 8, { lineBreak: false }).text(s.pan || '-', LEFT + 80, y + 8, { lineBreak: false });
+    doc.text('GSTIN No:', LEFT + 8, y + 18, { lineBreak: false }).text(s.gstin || '-', LEFT + 80, y + 18, { lineBreak: false });
     const approved = inv.status === 'APPROVED';
     if (approved && this.assets.signature) {
-      doc.image(this.assets.signature, RIGHT - 120, top + 14, { fit: [120, 42], align: 'right' });
+      doc.image(this.assets.signature, RIGHT - 120, y + 2, { fit: [112, 26], align: 'right' });
     }
-    doc.font(FONT.regular).fontSize(7.5).text('Authorised Signatory', sx, top + 62, { width: 170, align: 'right' });
-    if (approved && inv.approvedAt) {
-      const when = inv.approvedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-      doc.font(FONT.regular).fontSize(6.3).fillColor(COLORS.muted)
-        .text(`Approved by ${inv.approvedBy?.name ?? 'Admin'} on ${when}`, sx, top + 73, { width: 170, align: 'right' });
-    }
+    doc.font(BOLD).fontSize(8).fillColor(INK);
+    const forW = doc.widthOfString(`For ${s.companyName}`);
+    doc.text('For', RIGHT - 8 - forW, y + 29, { lineBreak: false });
+    this.brandName(s.companyName, RIGHT - 8, y + 29, 8, { align: 'right' });
+    y += signH;
 
-    doc.font(FONT.regular).fontSize(6.3).fillColor(COLORS.muted)
-      .text('This is a computer generated invoice.', LEFT, PAGE.height - PAGE.margin - 10, { width: CONTENT_WIDTH, align: 'center' });
+    const band = (text: string, h = 15) => {
+      this.stroke().rect(LEFT, y, CONTENT_WIDTH, h).stroke();
+      doc.font(BOLD).fontSize(6.8).fillColor(INK).text(text, LEFT + 6, y + 4.5, { width: CONTENT_WIDTH - 12, align: 'center' });
+      y += h;
+    };
+    if (this.rcm) band('GST is payable by the Service Receiver under the Reverse Charge Mechanism (RCM)');
+    const bank = [
+      s.bankName && `${s.bankName} A/c No.: -${s.bankAccountNo}`,
+      !s.bankName && s.bankAccountNo && `A/c No.: -${s.bankAccountNo}`,
+      s.bankBranch && `Branch ${s.bankBranch}`,
+      s.bankIfsc && `IFSC Code: - ${s.bankIfsc}`,
+    ].filter(Boolean).join(' ');
+    band(bank || ' ');
+    if (s.invoiceTerms) band(s.invoiceTerms.replace(/\s*\n\s*/g, ' · '), 30);
   }
 }

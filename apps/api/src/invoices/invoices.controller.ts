@@ -30,8 +30,8 @@ export class InvoicesController {
   }
 
   @Get(':id/pdf')
-  async downloadPdf(@Param('id') id: string, @Query('download') download?: string) {
-    const { buffer, fileName } = await this.pdf.render(id);
+  async downloadPdf(@Param('id') id: string, @Query('download') download?: string, @Query('attachments') attachments?: string) {
+    const { buffer, fileName } = attachments ? await this.pdf.renderWithAttachments(id) : await this.pdf.render(id);
     return new StreamableFile(buffer, {
       type: 'application/pdf',
       disposition: `${download ? 'attachment' : 'inline'}; filename="${fileName}"`,
@@ -63,6 +63,12 @@ export class InvoicesController {
   @Post(':id/reject')
   reject(@Param('id') id: string, @Body() dto: RejectInvoiceDto) {
     return this.workflow.reject(id, dto.note);
+  }
+
+  @Roles(Role.ADMIN)
+  @Post(':id/reopen')
+  reopen(@Param('id') id: string) {
+    return this.workflow.reopen(id);
   }
 
   @Roles(Role.ADMIN)

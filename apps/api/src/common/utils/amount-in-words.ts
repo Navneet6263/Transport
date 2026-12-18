@@ -6,7 +6,8 @@ const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 
 
 function belowHundred(n: number): string {
   if (n < 20) return ONES[n];
-  return `${TENS[Math.floor(n / 10)]} ${ONES[n % 10]}`.trim();
+  // Client style: "Fifty-Five", "Twenty-Two".
+  return n % 10 ? `${TENS[Math.floor(n / 10)]}-${ONES[n % 10]}` : TENS[n / 10];
 }
 
 function belowThousand(n: number): string {
@@ -18,14 +19,14 @@ function belowThousand(n: number): string {
   return parts.join(' ');
 }
 
-/** Indian numbering system words: 125000.5 → "Rupees One Lakh Twenty Five Thousand and Fifty Paise Only". */
+/** Indian numbering, client's invoice style: 150000 → "One Lac Fifty Thousand Only", 55500.5 → "Fifty-Five Thousand Five Hundred and Fifty Paise Only". */
 export function amountInWords(amount: number): string {
   const rupees = Math.floor(amount);
   const paise = Math.round((amount - rupees) * 100);
 
   const units: Array<[number, string]> = [
     [10_000_000, 'Crore'],
-    [100_000, 'Lakh'],
+    [100_000, 'Lac'],
     [1_000, 'Thousand'],
   ];
 
@@ -42,5 +43,5 @@ export function amountInWords(amount: number): string {
 
   const rupeeWords = parts.length ? parts.join(' ') : 'Zero';
   const paiseWords = paise ? ` and ${belowHundred(paise)} Paise` : '';
-  return `Rupees ${rupeeWords}${paiseWords} Only`;
+  return `${rupeeWords}${paiseWords} Only`;
 }

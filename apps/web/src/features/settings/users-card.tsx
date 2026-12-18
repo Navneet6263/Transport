@@ -24,7 +24,7 @@ interface Draft {
 
 const ROLE_HELP: Record<Role, string> = {
   ADMIN: 'Everything, incl. approving & signing invoices, settings, users, deleting and the profit report.',
-  MANAGER: 'Day-to-day work: trips, invoices (sent for approval), documents, payments and reports.',
+  MANAGER: 'Day-to-day work: consignments, invoices (sent for approval), documents, payments and reports.',
 };
 
 export function UsersCard() {

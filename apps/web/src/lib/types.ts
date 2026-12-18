@@ -33,10 +33,16 @@ interface PartyBase {
   isActive: boolean;
 }
 
+export interface BankAccount {
+  bankName: string;
+  accountName: string;
+  accountNo: string;
+  ifsc: string;
+}
+
 export interface Transporter extends PartyBase {
   ownerName: string;
-  bankAccountNo: string;
-  bankIfsc: string;
+  bankAccounts: BankAccount[];
   _count?: { consignments: number };
 }
 
@@ -63,6 +69,7 @@ export interface DocumentInfo {
 export interface ConsignmentRow {
   id: string;
   lrNo: string;
+  extraLrNos: string[];
   consignmentDate: string;
   fromLocation: string;
   toLocation: string;
@@ -76,12 +83,18 @@ export interface ConsignmentRow {
   gstAmount: number;
   totalAmount: number;
   freight: number;
+  transporterDetention: number;
+  transporterUnloading: number;
+  transporterExtraRun: number;
+  /** freight + detention + unloading + extra run */
+  transporterPayable: number;
   advance: number;
   advanceStatus: PaymentStatus;
   advancePaidOn: string | null;
   balanceStatus: PaymentStatus;
   balancePaidOn: string | null;
   podStatus: PodStatus;
+  dealerPodStatus: PodStatus;
   customer: Ref;
   transporter: Ref & { phone: string };
   invoice: { id: string; invoiceNo: string; status: InvoiceStatus } | null;
@@ -90,6 +103,8 @@ export interface ConsignmentRow {
 export interface Consignment extends Omit<ConsignmentRow, 'customer' | 'transporter' | 'invoice'> {
   extraRemark: string;
   consignorInvoiceNos: string[];
+  internalNo: string;
+  invoiceNote: string;
   srlRate: number;
   srlRateRemark: string;
   extraCharges: number;
@@ -122,6 +137,7 @@ export interface InvoiceRow {
   amountReceived: number;
   collectionStatus: CollectionStatus;
   reverseCharge: boolean;
+  isCash?: boolean;
   customer: Ref;
   createdBy: Ref;
   _count: { consignments: number };
@@ -165,12 +181,16 @@ export interface Settings {
   pincode: string;
   phone: string;
   email: string;
+  website: string;
+  tagline: string;
   gstin: string;
   pan: string;
   bankName: string;
   bankAccountNo: string;
   bankIfsc: string;
   bankBranch: string;
+  invoiceNumberStyle: 'SIMPLE' | 'PREFIX_FY';
+  invoiceNextNumber: number;
   invoicePrefix: string;
   sacCode: string;
   gstRate: number;
@@ -228,5 +248,15 @@ export interface DashboardData {
   };
   chart: Array<{ label: string; billing: number; freight: number | null; trips: number }>;
   topDues: Array<{ name: string; due: number }>;
+  alerts: {
+    podDays: number;
+    dueDays: number;
+    podLate: { count: number; items: Array<{ id: string; lrNo: string; transporter: string; days: number }> };
+    duesLate: {
+      count: number;
+      amount: number;
+      items: Array<{ id: string; invoiceNo: string; customer: string; days: number; due: number }>;
+    };
+  };
   recent: ConsignmentRow[];
 }

@@ -31,7 +31,7 @@ export function ReportTable({ report }: { report: ReportResult }) {
         <thead className="sticky top-0 z-10 bg-white">
           <tr className="border-b border-line text-xs text-ink-soft">
             {report.columns.map((c) => (
-              <th key={c.key} className={cn('whitespace-nowrap px-3 py-3 font-medium first:pl-6 last:pr-6', numeric(c.type) ? 'text-right' : 'text-left')}>
+              <th key={c.key} className={cn('whitespace-nowrap px-3 py-3 font-medium capitalize first:pl-6 last:pr-6', numeric(c.type) ? 'text-right' : 'text-left')}>
                 {c.header}
               </th>
             ))}
